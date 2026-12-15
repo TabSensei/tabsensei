@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
 import { review, type Confirmation } from '../../src/core/review.ts';
-import { bounded, launchExtension } from './harness.ts';
+import { bounded, eventually, launchExtension } from './harness.ts';
 
 for (const answer of ['stay', 'leave', 'unanswered']) {
   test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 25000 }, async () => {
@@ -46,11 +46,21 @@ for (const answer of ['stay', 'leave', 'unanswered']) {
       } else {
         assert.equal(result.status, 'completed');
         assert.equal(result.removed, 1);
+        await eventually(async () => assert.ok(draft.isClosed()));
       }
       const id = await worker.evaluate(async () => (await chrome.tabs.create({ active: false, url: 'about:blank' })).id!);
+      // tabs.create can return with an empty URL. A navigation between preview
+      // and confirmation would correctly invalidate the window revision.
+      await eventually(async () => {
+        const tab = await worker.evaluate(id => chrome.tabs.get(id), id);
+        assert.equal(tab.url, 'about:blank');
+        assert.equal(tab.status, 'complete');
+      });
       const next = await plan();
       assert.ok(next.selected.includes(id));
-      assert.equal((await send({ ...next, selected: [id] })).status, 'completed');
+      const followUp = await send({ ...next, selected: [id] });
+      assert.equal(followUp.status, 'completed');
+      assert.equal(followUp.removed, 1);
       assert.equal(draft.isClosed(), answer === 'leave');
       if (!draft.isClosed()) await draft.evaluate(() => { window.onbeforeunload = null; });
     } finally { await browser.close(); }
