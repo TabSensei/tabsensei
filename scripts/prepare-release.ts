@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
-await mkdir('docs/release/privacy', { recursive: true });
+await mkdir('docs/privacy', { recursive: true });
 const source = await readFile('src/ui/privacy.html', 'utf8');
 const css = await readFile('src/ui/help.css', 'utf8');
 const logo = await readFile('public/icons/icon-128.png');
@@ -18,7 +18,7 @@ const html = `<!doctype html>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>TabSensei — Privacy</title><style>${css}</style></head>
 <body><main>${content}<aside>If you view this page on GitHub Pages, GitHub logs your IP address for security. This happens when you visit the website. The extension works offline.</aside></main></body></html>\n`;
-await writeFile('docs/release/privacy/index.html', html);
+await writeFile('docs/privacy/index.html', html);
 
 const pairs = [
   ['LICENSE', 'LICENSE'],
@@ -51,10 +51,11 @@ for (const item of ledger.derivatives) {
   assert.equal(digest(await readFile(item.destination)), item.sha256, item.destination);
 }
 const zip = await readFile('release/tabsensei-0.1.0.zip');
+await mkdir('docs/release', { recursive: true });
 await writeFile('docs/release/local-artifacts.json', JSON.stringify({
   preparedAt: new Date().toISOString(), publication: 'local only; not submitted',
   zip: { path: 'release/tabsensei-0.1.0.zip', bytes: zip.length, sha256: digest(zip) },
-  privacy: { path: 'docs/release/privacy/index.html', sha256: digest(Buffer.from(html)), source: 'src/ui/privacy.html', standalone: true },
+  privacy: { path: 'docs/privacy/index.html', sha256: digest(Buffer.from(html)), source: 'src/ui/privacy.html', standalone: true },
   notices, importedArtworkFilesVerified: ledger.files.length, derivedArtworkFilesVerified: ledger.derivatives.length,
 }, null, 2) + '\n');
 console.log(`Standalone privacy prepared. Verified ${notices.length} notices and ${ledger.files.length + ledger.derivatives.length} artwork files.`);

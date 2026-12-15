@@ -55,7 +55,7 @@ npm run test:browser
 
 `npm run dist` creates a versioned ZIP and an extracted copy in `release/`.
 `npm run prepare:release` also verifies license and artwork hashes and regenerates
-[the standalone privacy page](docs/release/privacy/index.html). Edit
+[the standalone privacy page](docs/privacy/index.html). Edit
 [src/ui/privacy.html](src/ui/privacy.html) first and include the regenerated page
 if it changes. Run `npm run capture:release` to check that the two policies agree
 and to create local screenshots in `output/`. These commands do not publish.

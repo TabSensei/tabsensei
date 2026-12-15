@@ -70,7 +70,7 @@ For a guided test in a separate browser profile, see the [local demo](dev/fixtur
 - **contextMenus** puts the commands in Chrome's page menu.
 
 The extension has no content scripts, host permissions or remote code.
-Incognito access is opt-in. You can inspect the [privacy policy](https://arjunurs.github.io/tabsensei/release/privacy/),
+Incognito access is opt-in. You can inspect the [privacy policy](https://tabsensei.github.io/tabsensei/privacy/),
 [manifest](manifest.json) and [tab selection code](src/core/select-tabs.ts).
 
 ## Development

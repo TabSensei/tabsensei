@@ -29,6 +29,6 @@ jobs:
       - name: Check notices and standalone privacy page
         run: |
           node scripts/prepare-release.ts
-          git diff --exit-code -- docs/release/privacy/index.html
+          git diff --exit-code -- docs/privacy/index.html
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser

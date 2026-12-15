@@ -53,7 +53,7 @@ try {
   const policySelector = 'main > h2, main > p:not(:has(a))';
   const policyText = await page.locator(policySelector).allTextContents();
   await capture('privacy-bundled');
-  const privacyURL = pathToFileURL(resolve('docs/release/privacy/index.html')).href;
+  const privacyURL = pathToFileURL(resolve('docs/privacy/index.html')).href;
   await page.goto(privacyURL);
   assert.deepEqual(await page.locator(policySelector).allTextContents(), policyText);
   assert.match(await page.locator('aside').innerText(), /GitHub logs your IP address/);
