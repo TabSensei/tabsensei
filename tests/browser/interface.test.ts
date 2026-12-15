@@ -13,11 +13,12 @@ for (const directory of ['dist', 'release/extracted']) {
       const requests: string[] = [];
       page.on('request', request => requests.push(request.url()));
       await browser.context.setOffline(true);
+      // Back to help below returns to this URL before the next viewport check.
+      await page.goto(`chrome-extension://${id}/ui/help.html`);
       for (const theme of ['light', 'dark'] as const) {
         await page.emulateMedia({ colorScheme: theme });
         for (const width of [320, 360, 560, 1280]) {
           await page.setViewportSize({ width, height: 600 });
-          await page.goto(`chrome-extension://${id}/ui/help.html`);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           assert.ok(await page.locator('body').evaluate(el => parseFloat(getComputedStyle(el).fontSize) >= 16));
           assert.ok(await page.locator('body').innerText().then(text => text.includes('Preview from the toolbar')));

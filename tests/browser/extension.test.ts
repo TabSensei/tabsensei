@@ -18,7 +18,9 @@ for (const directory of ['dist', 'release/extracted']) {
       assert.deepEqual(await tabIds(worker, state.otherWindow), otherBefore);
       await invokeBundle(worker, directory, 'tabs-right', state.clicked);
       assert.deepEqual(await tabIds(worker, state.windowId), [state.pin, state.left, state.clicked, state.right2]);
-      assert.equal(await worker.evaluate(tabId => chrome.action.getBadgeText({ tabId }), state.clicked), '0');
+      // The menu listener schedules the badge update without blocking cleanup.
+      await eventually(async () => assert.equal(
+        await worker.evaluate(tabId => chrome.action.getBadgeText({ tabId }), state.clicked), '0'));
       assert.equal(await worker.evaluate(tabId => chrome.action.getBadgeText({ tabId }), state.right2), '');
       // Missing context resolves the current-window active tab.
       await worker.evaluate(id => chrome.tabs.update(id, { active: true }), state.left);

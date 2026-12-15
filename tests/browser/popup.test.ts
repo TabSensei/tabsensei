@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { eventually, fixture, launchExtension, tabIds } from './harness.ts';
+import { eventually, fixture, launchExtension, tabIds, waitForLoadedTabs } from './harness.ts';
 
 test('real action popup rechecks changes and closes only the checked subset', { timeout: 30000 }, async () => {
   const browser = await launchExtension('release/extracted');
@@ -15,6 +15,7 @@ test('real action popup rechecks changes and closes only the checked subset', { 
       for (let i = 0; i < 3; i++) await chrome.tabs.create({ active: false, url: 'about:blank' });
       return anchor!.windowId;
     });
+    await waitForLoadedTabs(worker, windowId);
     const ids = () => tabIds(worker, windowId);
     const initial = await ids();
     assert.equal(initial.length, 4);
@@ -28,7 +29,7 @@ test('real action popup rechecks changes and closes only the checked subset', { 
         if (!button) return false;
         button.click();
         return true;
-      }, name)));
+      }, name), 'Expected an enabled popup button: ' + name));
     }
     const expectChoices = (n: number) => eventually(async () => assert.equal(
       await popup.evaluate(win => win.document.querySelectorAll('input').length), n));
@@ -43,6 +44,7 @@ test('real action popup rechecks changes and closes only the checked subset', { 
     await click('Refresh preview');
     await expectChoices(2);
     assert.deepEqual(await ids(), [initial[3], ...initial.slice(0, 3)]);
+    assert.equal(await popup.evaluate(win => win.document.querySelectorAll('input:checked').length), 2);
     await popup.evaluate(win => win.document.querySelector('input')!.click());
     await click('Close 1 tab');
     await click('Done');
@@ -129,6 +131,7 @@ test('long review protects current tab, persists warning, restores focus and dro
       for (let i = 0; i < 9; i++) await chrome.tabs.create({ active: false, url: 'about:blank' });
       return { windowId: current!.windowId, other: other.id! };
     }, base);
+    await waitForLoadedTabs(worker, windowId);
     const initial = await tabIds(worker, windowId);
     const button = (name: string) => page.getByRole('button', { name, exact: true });
     await button('All commands').click();
@@ -154,7 +157,8 @@ test('long review protects current tab, persists warning, restores focus and dro
     await current.uncheck();
     assert.ok(await page.locator('.warning').isHidden());
     await worker.evaluate(({ other, base }) => chrome.tabs.update(other, { url: base + '/After' }), { other, base });
-    await eventually(async () => assert.equal(await worker.evaluate(async id => (await chrome.tabs.get(id)).url, other), base + '/After'));
+    await waitForLoadedTabs(worker, windowId);
+    assert.equal(await worker.evaluate(async id => (await chrome.tabs.get(id)).url, other), base + '/After');
     await button('Close 10 tabs').click();
     await button('Refresh preview').click();
     await button('Close 9 tabs').waitFor();

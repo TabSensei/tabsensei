@@ -70,14 +70,26 @@ export async function eventually(check: () => Promise<void>, timeout = 10000) {
   for (;;) {
     try { await bounded(check(), Math.max(1, deadline - Date.now())); return; }
     catch (error) {
-      if (Date.now() >= deadline) throw error;
+      // Keep the last assertion instead of starting a 1 ms check after the deadline.
+      if (Date.now() + 100 >= deadline) throw error;
       await new Promise(resolve => setTimeout(resolve, 100));
     }
   }
 }
 
+// tabs.create resolves before navigation commits. A later commit can reset a
+// badge or make a previewed URL ineligible when the selection is refreshed.
+export async function waitForLoadedTabs(worker: Worker, windowId: number) {
+  await eventually(async () => {
+    const tabs = await worker.evaluate(id => chrome.tabs.query({ windowId: id }), windowId);
+    assert.ok(tabs.length > 0);
+    assert.deepEqual(tabs.filter(t => !t.url || t.pendingUrl || t.status !== 'complete').map(t => t.id), [],
+      'Waiting for fixture tabs to finish navigating');
+  });
+}
+
 export async function fixture(worker: Worker, base: string) {
-  return worker.evaluate(async base => {
+  const state = await worker.evaluate(async base => {
     const initial = await chrome.tabs.query({ currentWindow: true });
     const first = initial[0];
     if (first?.id === undefined) throw new Error('Missing initial fixture tab');
@@ -92,6 +104,8 @@ export async function fixture(worker: Worker, base: string) {
     await chrome.windows.update(windowId, { focused: true });
     return { windowId, pin: pin.id!, left: left.id!, clicked: clicked.id!, right1: right1.id!, right2: right2.id!, otherWindow: other.id! };
   }, base);
+  await waitForLoadedTabs(worker, state.windowId);
+  return state;
 }
 
 export async function tabIds(worker: Worker, windowId: number): Promise<number[]> {
