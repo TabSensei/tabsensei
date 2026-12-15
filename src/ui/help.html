@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TabSensei help</title><link rel="icon" href="../icons/icon-32.png"><link rel="stylesheet" href="help.css"><script type="module" src="guide.js"></script></head>
+<body class="quick-help"><main><header class="brand"><img src="../icons/icon-128.png" alt="" width="64" height="64"><h1>TabSensei</h1></header>
+<nav aria-label="Help links"><a href="privacy.html">Privacy</a> · <a href="mailto:tabsensei.support@gmail.com">Email support</a></nav>
+<h2>Toolbar previews. Right-click commands close immediately.</h2>
+<p>Right-click a blank area of a page, outside the tab strip, and choose a command from <strong>Tab Cleanup</strong>. If the menu is missing, use the toolbar.</p>
+<section class="example">
+  <label for="example">Try an example safely</label>
+  <select id="example">
+    <option value="right">Tabs to the Right</option>
+    <option value="left">Tabs to the Left</option>
+    <option value="other">All Other Tabs</option>
+    <option value="duplicates">Duplicates in This Window</option>
+  </select>
+  <div id="strip" aria-live="polite"></div>
+</section>
+<p>Only this window is affected. Pinned tabs stay open. Right-click also keeps the clicked and active tabs.</p>
+<p id="reopen">Reopen last closed tab</p>
+<a href="#commands">Explore all commands</a>
+<h2>Preview from the toolbar</h2>
+<p>Choose a command to review matches for the active tab. Uncheck anything you want to keep. To include the current tab, check it individually. Confirm the count to close the selected tabs. Cancel or Escape dismisses the popup.</p>
+<p>After a right-click, look for a brief count on the toolbar icon. Zero means no matches, … means busy and ! means check for an issue. Pin TabSensei in Chrome’s Extensions menu to see the badge.</p>
+<p>Need help? Email tabsensei.support@gmail.com.</p>
+<h2>Access and compatibility</h2>
+<p>Requires Chrome 123 or later. The page menu works inside HTTP, HTTPS and file pages, outside the tab strip.</p>
+<p>Incognito is off by default. To use TabSensei there, enable <strong>Allow in Incognito</strong> on its Chrome extension details page. Cleanup stays within the window where you opened the menu, including in Incognito.</p>
+<p>File pages never participate in URL matching or duplicate detection. Position and other non-URL commands can close already-open file tabs. Chrome’s <strong>Allow access to file URLs</strong> setting controls extension-initiated navigation to local files.</p>
+<h2 id="commands" tabindex="-1">Commands</h2>
+<dl>
+<dt>Tabs to the Left / Tabs to the Right</dt><dd>Close unpinned tabs on that side of the clicked tab.</dd>
+<dt>All Other Tabs</dt><dd>Keep the clicked tab and close other unpinned tabs.</dd>
+<dt>Duplicates of This Page</dt><dd>Keep this tab and close other unpinned copies, even if this tab is pinned.</dd>
+<dt>Duplicates in This Window</dt><dd>Keep one unpinned copy per page, preferring the active copy and otherwise the leftmost unpinned copy. Pinned copies stay open in addition.</dd>
+<dt>Same Host and Port</dt><dd>Match other pages on the same host and port, ignoring one leading “www.”</dd>
+<dt>Domain and Subdomains</dt><dd>Include sibling sites such as docs.example.com and mail.example.com across ports. Private tenants such as alice.github.io and bob.github.io stay separate. For IP addresses, local names and unknown suffixes, Same Host, Any Port requires the exact hostname.</dd>
+<dt>Other Tabs in This Group</dt><dd>Keep this tab and close other tabs in its group. An ungrouped tab has no matches.</dd>
+<dt>Ungrouped Tabs</dt><dd>Close tabs outside groups. You can include the current tab in the toolbar.</dd>
+<dt>Last Activated → Over 1 Hour Ago / Over 24 Hours Ago / Over 7 Days Ago</dt><dd>Chrome records when you switched to a tab. A two-hour read can qualify as soon as you switch away. For a background tab you never selected, Chrome may use its opening time. The ranges overlap. Tabs exactly at the cutoff, active tabs, tabs Chrome marks audible and tabs without valid times stay open.</dd>
+<dt>Unloaded Tabs</dt><dd>Close discarded tabs that Chrome kept open after freeing their memory.</dd>
+<dt>Tabs Playing Sound</dt><dd>Close audible tabs, excluding muted tabs. You can include the current tab in the toolbar.</dd>
+</dl>
+<h2>How page matching works</h2>
+<p>Host, domain, and duplicate commands match only HTTP and HTTPS pages. File and browser-internal pages do not participate.</p>
+<p>Both duplicate commands keep different URL fragments separate. For example, <code>/app#/doc/1</code> and <code>/app#/doc/2</code> can open different documents. Links to different sections of a page also stay open.</p>
+<p>Duplicate matching ignores HTTP versus HTTPS, hostname case, one leading “www.” and one trailing path slash. Path case, query text and order, credentials, and nondefault ports must match.</p>
+<h2>Safety and recovery</h2>
+<p>The toolbar rechecks the window before closing. If the list changes, refresh it and review your choices. Tabs can still change during removal. If Chrome asks about unsaved changes, answer the prompt and check which tabs remain. A pending request can still finish after TabSensei stops waiting. TabSensei never retries automatically.</p>
+<p>Use Chrome’s <strong>Reopen closed tab</strong> command with <kbd>⌘ Shift T</kbd> on macOS or <kbd>Ctrl Shift T</kbd> on Windows/Linux. Repeat for more tabs. Chrome may lose unsaved changes and cannot reopen closed Incognito tabs.</p>
+</main></body></html>

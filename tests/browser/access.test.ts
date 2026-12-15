@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { MENU_ITEMS } from '../../src/background/menus.ts';
+import { launchExtension, eventually, bounded, invokeBundle, tabIds } from './harness.ts';
+
+for (const directory of ['dist', 'release/extracted']) {
+  test(`${directory}: file access off/on and incognito opt-in preserve window isolation`, {timeout:60000}, async () => {
+    const browser = await launchExtension(directory);
+    const folder = await mkdtemp(join(tmpdir(), 'tabsensei-file-'));
+    try {
+      await writeFile(join(folder, 'fixture.html'), '<!doctype html><title>LOCAL-file-fixture</title><h1>Local TabSensei fixture</h1>');
+      const fileURL = pathToFileURL(join(folder, 'fixture.html')).href;
+      const id = new URL(browser.worker.url()).host;
+      const settings = await browser.context.newPage(); await settings.goto('chrome://extensions');
+      await settings.evaluate(() => new Promise<void>(resolve => {
+        const api = chrome as unknown as { developerPrivate: { updateProfileConfiguration(options: object, callback: () => void): void } };
+        api.developerPrivate.updateProfileConfiguration({inDeveloperMode:true}, resolve);
+      }));
+      const current = () => browser.context.serviceWorkers().find(w => new URL(w.url()).host === id)!;
+      let configured = await current().evaluate(async () => ({
+        file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
+        incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
+      }));
+      async function configure(fileAccess: boolean, incognitoAccess: boolean) {
+        const previousWorker = current();
+        const changed = configured.file !== fileAccess || configured.incognito !== incognitoAccess;
+        // Permission changes reload the extension. Never evaluate the retiring
+        // execution context while waiting for its replacement to register.
+        const next = changed ? browser.context.waitForEvent('serviceworker', {
+          predicate: worker => worker !== previousWorker && new URL(worker.url()).host === id, timeout: 15000,
+        }) : undefined;
+        void next?.catch(() => {});
+        await bounded(settings.evaluate(({id,fileAccess,incognitoAccess}) => new Promise<void>((resolve,reject) => {
+          const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
+          api.developerPrivate.updateExtensionConfiguration({extensionId:id,fileAccess,incognitoAccess}, () => {
+            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve();
+          });
+        }), {id,fileAccess,incognitoAccess}),15000);
+        await next;
+        configured = {file:fileAccess,incognito:incognitoAccess};
+        await eventually(async () => {
+          assert.deepEqual(await current().evaluate(async () => ({
+            file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
+            incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
+          })), {file:fileAccess,incognito:incognitoAccess});
+        });
+        await eventually(() => current().evaluate(async items => {for (const item of items) await chrome.contextMenus.update(item.id,{type:item.type??'normal'});},MENU_ITEMS));
+      }
+      for (const allowed of [false, true]) {
+        await configure(true, false);
+        const state = await current().evaluate(async fileURL => {
+          const win = await chrome.windows.create({url:fileURL});
+          const anchor = win!.tabs![0]!.id!;
+          const pin = await chrome.tabs.create({windowId:win!.id!,url:fileURL,pinned:true,active:false});
+          const duplicate = await chrome.tabs.create({windowId:win!.id!,url:fileURL,active:false});
+          return {windowId:win!.id!,anchor,pin:pin.id!,duplicate:duplicate.id!};
+        }, fileURL);
+        await configure(allowed, false);
+        if (!allowed) await assert.rejects(current().evaluate(url => chrome.tabs.create({url}),fileURL), /file access/i);
+        await invokeBundle(current(),directory,'duplicates-page',state.anchor);
+        assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor,state.duplicate]);
+        await invokeBundle(current(),directory,'tabs-right',state.anchor);
+        assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor]);
+        await current().evaluate(id => chrome.windows.remove(id),state.windowId);
+      }
+      await configure(false, false);
+      assert.equal(await current().evaluate(async () => await chrome.windows.create({incognito:true,url:'about:blank'})), null);
+      assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
+      await configure(false,true);
+      const privateWindow = await current().evaluate(async () => (await chrome.windows.getAll()).find(w => w.incognito)!.id!);
+      const state = await current().evaluate(async windowId => {
+        const anchor=(await chrome.tabs.query({windowId}))[0]!.id!;
+        const pin=await chrome.tabs.create({windowId,pinned:true,url:'about:blank',active:false});
+        const right=await chrome.tabs.create({windowId,url:'about:blank',active:false});
+        return {anchor,pin:pin.id!,right:right.id!};
+      },privateWindow);
+      const normalBefore = await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id));
+      await invokeBundle(current(),directory,'tabs-right',state.anchor);
+      assert.deepEqual(await tabIds(current(),privateWindow),[state.pin,state.anchor]);
+      assert.deepEqual(await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id)),normalBefore);
+      await configure(false,false);
+      assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
+      // Close the disposable private window before shutting down Playwright's
+      // persistent default context (which does not own that extra context).
+      await configure(false,true);
+      await current().evaluate(id => chrome.windows.remove(id),privateWindow);
+      await configure(false,false);
+      assert.deepEqual(browser.errors,[]);
+      console.log(`Access toggles verified: ${directory}, ${browser.context.browser()?.version()}`);
+    } finally { await browser.close(); await rm(folder,{recursive:true,force:true}); }
+  });
+}

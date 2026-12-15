@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
+import { review, type Confirmation } from '../../src/core/review.ts';
+import { bounded, launchExtension } from './harness.ts';
+
+for (const answer of ['stay', 'leave', 'unanswered']) {
+  test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 25000 }, async () => {
+    const browser = await launchExtension('release/extracted');
+    try {
+      const { context, base, worker } = browser;
+      const anchor = context.pages()[0]!;
+      await anchor.goto(new URL('ui/popup.html', worker.url()).href);
+      const draft = await context.newPage();
+      await draft.goto(base + '/Draft');
+      await draft.evaluate(() => {
+        const edit = document.createElement('button');
+        edit.textContent = 'Edit';
+        edit.onclick = () => {
+          window.onbeforeunload = event => { event.preventDefault(); event.returnValue = true; };
+        };
+        document.body.prepend(edit);
+      });
+      await draft.getByRole('button', { name: 'Edit' }).click();
+      const plan = async () => {
+        await anchor.bringToFront();
+        const tabs = await worker.evaluate(() => chrome.tabs.query({ currentWindow: true }));
+        return review(validateSnapshot(tabs)!, 'tabs-right');
+      };
+      const send = (request: Confirmation) => bounded(anchor.evaluate(
+        request => chrome.runtime.sendMessage(request), request), 10000);
+      const initial = await plan();
+      assert.equal(initial.selected.length, 1);
+      const dialog = draft.waitForEvent('dialog', { timeout: 4000 });
+      const waiting = send(initial);
+      const prompt = await dialog;
+      assert.equal(prompt.type(), 'beforeunload');
+      if (answer === 'leave') await prompt.accept();
+      else if (answer === 'stay') await prompt.dismiss();
+      const result = await waiting;
+      if (answer !== 'leave') {
+        if (answer === 'unanswered') await prompt.dismiss();
+        assert.equal(result.status, 'unresolved');
+        assert.equal(result.stillOpen, 1);
+        assert.equal(result.removed, 0);
+      } else {
+        assert.equal(result.status, 'completed');
+        assert.equal(result.removed, 1);
+      }
+      const id = await worker.evaluate(async () => (await chrome.tabs.create({ active: false, url: 'about:blank' })).id!);
+      const next = await plan();
+      assert.ok(next.selected.includes(id));
+      assert.equal((await send({ ...next, selected: [id] })).status, 'completed');
+      assert.equal(draft.isClosed(), answer === 'leave');
+      if (!draft.isClosed()) await draft.evaluate(() => { window.onbeforeunload = null; });
+    } finally { await browser.close(); }
+  });
+}

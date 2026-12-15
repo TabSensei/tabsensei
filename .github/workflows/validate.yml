@@ -1,0 +1,34 @@
+name: Validate
+'on':
+  pull_request:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  checks:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Check notices and standalone privacy page
+        run: |
+          node scripts/prepare-release.ts
+          git diff --exit-code -- docs/release/privacy/index.html
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser

@@ -1,0 +1,47 @@
+{
+  "name": "tabsensei",
+  "version": "0.1.0",
+  "description": "Preview tabs from the toolbar or close them immediately from the page context menu. All processing stays on your device.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.20.0 <25"
+  },
+  "scripts": {
+    "build": "node scripts/build.ts",
+    "dev": "node scripts/build.ts --watch",
+    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
+    "lint": "eslint .",
+    "test": "node --test tests/unit/*.test.ts tests/integration/*.test.ts",
+    "test:browser": "npm run dist && node --test tests/browser/*.test.ts",
+    "test:native": "npm run dist && node scripts/native-check.ts",
+    "capture:ui": "npm run dist && node scripts/capture-interface.ts",
+    "test:package": "npm run dist && node --test tests/package/*.test.ts",
+    "dist": "npm run build && node scripts/package.ts",
+    "check": "npm run typecheck && npm run lint && npm test && npm run test:package",
+    "test:browser:discard": "npm run dist && node scripts/discard-raw.ts",
+    "test:native:milestones": "npm run dist && node scripts/native-milestones.ts",
+    "test:browser:discard:diagnostic": "npm run dist && node --test tests/browser/discarded.scenario.ts",
+    "test:native:commands": "npm run dist && node scripts/native-commands.ts",
+    "test:native:idle": "npm run dist && node scripts/native-idle.ts",
+    "test:native:access": "npm run dist && node scripts/native-surfaces.ts",
+    "demo": "npm run dist && node scripts/demo.ts",
+    "prepare:release": "npm run dist && node scripts/prepare-release.ts",
+    "capture:release": "npm run prepare:release && node scripts/capture-release.ts"
+  },
+  "dependencies": {
+    "lucide": "0.468.0",
+    "tldts": "7.4.12"
+  },
+  "devDependencies": {
+    "@types/chrome": "0.2.9",
+    "@types/node": "24.13.3",
+    "esbuild": "0.28.2",
+    "eslint": "10.10.0",
+    "fflate": "0.8.3",
+    "playwright": "1.63.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.70.0"
+  }
+}

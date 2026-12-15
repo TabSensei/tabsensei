@@ -1,0 +1,3 @@
+# Keep license, source and generated HTML bytes identical on all platforms.
+* text=auto eol=lf
+*.png binary

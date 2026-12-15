@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>TabSensei — Privacy</title><style>:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { font: inherit; margin: 0; padding: 24px; }
+main { overflow-wrap: anywhere; max-width: 42rem; margin: 0 auto; }
+.brand { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin: 16px 0 24px; }
+/* Fill the logo slot with the 96px artwork inside the 128px store icon. */
+.brand img { display: block; width: 64px; height: auto; flex-shrink: 0; object-fit: contain; transform: scale(calc(128 / 96)); }
+.brand h1 { margin: 0; }
+h1, h2 { line-height: 1.25; }
+h1 { font-size: 2rem; }
+h2 { font-size: 1.35rem; }
+a { color: light-dark(#075767, #81e7d9); }
+:focus-visible { outline: 3px solid currentColor; outline-offset: 4px; }
+kbd { font: inherit; font-weight: 600; }
+dt { font-weight: 700; margin-top: 16px; }
+dd { margin: 4px 0 12px; }
+
+body { background: light-dark(#fffefd, #0c252b); color: light-dark(#142024, #f5f9f8); }
+body.action-popup > nav { position: sticky; top: 0; }
+nav { max-width: 42rem; margin: auto; }
+a { text-underline-offset: 3px; }
+.back { font-size: .94rem; display: inline-block; padding: 5px 0; margin-bottom: 8px; }
+body.quick-help { box-sizing: border-box; width: 560px; max-width: 100vw; padding: 16px 20px 24px; }
+.quick-help .brand { margin: 0 0 12px; gap: 10px; }
+.quick-help h1 { font-size: 1.4rem; }
+.quick-help h2 { margin: 24px 0 6px; letter-spacing: -.035em; }
+.quick-help p { margin: 6px 0 16px; }
+.quick-help nav { margin-bottom: 12px; font-size: .93rem; }
+body.action-popup { box-sizing: border-box; width: 440px; min-width: 440px; padding: 14px 20px 24px; }
+.action-popup .brand img { width: 32px; }
+.action-popup .brand { gap: 10px; }
+.action-popup h1 { font-size: 1.28rem; }
+.action-popup.quick-help .brand { display: inline-flex; margin-right: 24px; vertical-align: middle; }
+.action-popup.quick-help nav { display: inline-block; vertical-align: middle; }
+#commands { scroll-margin-top: 52px; }
+.action-popup .back { position: sticky; top: 0; display: block; background: light-dark(#fffefd,#0c252b); }
+.action-popup.quick-help h2:first-of-type { margin-top: 12px; font-size: 1.52rem; line-height: 1.15; }
+.example { border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: light-dark(#e9f5f2, #173a41); }
+.example label { display: block; text-transform: uppercase; font-size: .76rem; font-weight: 700; letter-spacing: .07em; color: light-dark(#075767, #81e7d9); }
+select { font: inherit; font-weight: 650; font-size: 1.14rem; color: inherit; background: transparent; border: 0; max-width: 100%; padding: 2px 0; }
+#strip { margin-top: 14px; display: grid; grid-template-columns: .8fr 1fr 1.45fr 1fr; gap: 3px; text-align: center; font-size: .85rem; }
+#strip span { display: flex; align-items: center; justify-content: center; min-height: 46px; font-weight: 650; border-radius: 9px 9px 0 0; margin-bottom: 5px; color: #10282c; }
+#strip svg { width: 18px; }
+.stay { color: light-dark(#065649, #95eddd); }
+.close { color: light-dark(#8f3e13, #ffc79e); }
+.stay span { background: #92e6d7; }
+.close span { background: #ffc79e; }
+#reopen { border-top: 1px solid light-dark(#d6e0df,#426068); padding-top: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .93rem; }
+.keys { display: flex; gap: 4px; }
+.keys kbd { border: 1px solid light-dark(#a7b5b7,#699499); border-radius: 5px; padding: 1px 6px; font-size: .84rem; }
+.example select { cursor: pointer; border: 1px solid light-dark(#92bcb5,#548c89); padding: 5px 8px; width: 100%; margin-top: 6px; font-size: 1rem; border-radius: 7px; background: light-dark(#fffefd,#0c252b); }
+#strip { grid-template-columns: repeat(4, minmax(0,1fr)); }
+#strip span { gap: 3px; flex-wrap: wrap; }
+.action-popup.quick-help h2:first-of-type { font-size: 1.32rem; }
+</style></head>
+<body><main><header class="brand"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAAAXNSR0IArs4c6QAAAERlWElmTU0AKgAAAAgAAYdpAAQAAAABAAAAGgAAAAAAA6ABAAMAAAABAAEAAKACAAQAAAABAAAAgKADAAQAAAABAAAAgAAAAABIjgR3AAAThUlEQVR4Ae1dCXQUVda+ne4QAgIihEUWWYIgO4KsgQQCqARwwaAjoM44jgLKsChHYdR/XPAXxQE8CjOO24zgEpBBxBkEJCiLqAwgBEUQ1KCAssuWpDs996tONZ1Kbd1V3V0d3j0nqaq3v+/dfq/evffdIhIkEBAICAQEAgIBgYBAQCAgEBAICAQEAgIBgYBAQCAgEBAICAQEAgIBgYBAQCAgEBAICAQEAgIBgUBlQ8AVlw5l5NR2p1TLJhdlcv3t+JpOfqpN5K/uYopLm2JUqZ+JyHWa+3yM+7yHqy3g61pf0ZnVtG75sRg1I1hNTMH2ZOcO8ifRWK49hyuuEmyFuGEeoGKGYbmrlOZ5V+etjBUksWGA7NxeniSazZ3qHquOJXY9/k3eUtckWp23Mdr9iC4DZGVVdXvqzuJOjK3sU7vdAxVYKmiez3t4CuXnn7O7fLm86DFAv+uaeFKqLOOKOsmViWtECGzzFhUPo4+XFkaU2yBTdBgga0Qbd7JrpYtcjQ3qF9EmEPCTf7+vxD+I8hd/bSJ5WEnsZwD+5btTkjeIwQ9rHAwTS0xQVNLb7pkgybDmcBLwmo9pXwx+OKCZSwtMpSWVMTaXw1wqj7lk5lK5PWnPcUrDNb/1pWk0qNPl1KVFI6pToxpdVDXFXAUWUhWVeOnoqTO0s/AQrdz2DX3x7X4LpcUtaye8VPuIxtvVAvuWAN7quV3+9Xpv+40uqUXz7r6Rrr3yCrvaH3E5n+8ppHtfepf+u/fHiMuIR0bsDnx+Vx+7toi2LQHY5+sNfssGdejzmX90xOBj4K5Kb0L5j42jqzu3jsc4RlwnMPYk+f8ScQGKjLYwACR8XK6ukOetyWMordZFiurj+5iakkwLJt5KTepeHN+GhF27q0cZ5mHnVGawhQH8LhqnLDj0eWi3ttS5+aWhQY65r1U9lR7OHeiY9phtSJlI3WxyzXTWGYAVO6zYGKJZA0fc0KO9XrTtcbsP/EJLP9tBPl+pVDaueEa4Gt3SpwtV49kgwSiHgL1FsswA0Orxm6SuYqd7q6YWm2k+++lzxdTzwefppmf+QbnP/oPwjCueEY5nJWEpcMKLqbJdes/AXNKo6iUyEWd9GxhQ6epWVd9g7cegHDz+q24ZysgGF9eg6lV1+Y6WfbGT0sc/RYdPnlZmr/B8U6+OtHjjlxXCHR0QwH6RlTZaZwDo8w2oVjVt2QWmZfwyT54JT99Rk8v89P/vo1YN08rVDqZY/MBtNPypV+lscUlw8FOrJNO7U2/XZJohV7YhpEGeBCJD7I36YnkJkIw5DGpJStKuBoKZcAcf1SEP8qpRnzbNpW1eaBy2fb1bNwsNKndfLaUKDekaf/lEuUYZPcCQxiJZnwFgyWNBnDS0a1v6v5sH0zc/qb+gafXvcpYmIq8ajZq9gD7eubdcFJ5Hz1lIb08ZUy489CHhlgHJiiq0B+HfW2cANuNiE6fway7L4XYn0fSbBkacX5nx5xOnaMmmHVIwpvSHWUTxOBvYYGp/99PthPh6Gu8kOSyhTKtZnX4x8c6grDc+z8DeGmnPzSbL1ZP+mSzC1mQY3LsH96SOlzWk96ffSQ9cnyVd8YxwrcFHI7AbWDhpFF3MsoFEIDuwj/ynW4aQZ1Aum7PpU0neTP0EDos9+usZenPdFvps9w90iGeMEi+rX6JAp84V0RGu6/tfIrcF9a7MszSGNiwBUUAmzkVewhrK8df2kf5i0RQwHDSUc5Z/QlBSxZIsLwGxbGxlrQsMd3NGZ1o/4156/DfXxLSbggFiCrd+Zbym04M3DqCp/N4SKxIMECukw6jn0ZGDqWHtmmHkiDypYIDIsYtazirJHrozW1e7blvdcX8J3P79AXpu2Vpas/1bOnD8JJWWGm4qbOt8PApKSnJRw4trUv8OLWnysEzqwNtTNerXtoVasO1hcWWA5z9YR/e/vqzSD3roqIHBfzx6gt5Y+19a+MkWevb2YXTfkIzQJNJ9m8b1KoRFIyBuS8A767fS5Fffu6AGXzmAYAZgkLdhmzKKasdIGBWXGQAWulNew6Ehbbq5T2dJofPgG8vJW2bYoZ3aOKb2RanUoWlD1h7WpUvZOBXPEBWDICY+duos/cS/zN0HDtP2Hw5Iz8al6qfwsJj76TE5LFAqpLeZ4bUIWAy/qh2l8NovU9WytsnP0bqerzFaNaiUm7/jW0P9/+jMK+maLm2ofdMGBOUOJGbhENba/u3T6fru7fnaklo3Cm9K3fXjz7SG2/kvtiRas2NP2DMVzN0XTBxF2R1b0X+2fK3LAAeOnSRgcnWX2BuoxoUBCgoPGo5l4zoBQ00AuGXWZJr4ylJJmWOUEYYid1/di+4a2IPq832kBIbB3z1c1iE2Vnlp1Sb664qNhoyL+m7s2YFm/+664FZO7oteW4DJBcMAkIEbkeRHoSwR9sRQ40I2/5dlH9N7nxdQsUI+jyl92ohsumdwL7J7+gQj/Yk1lvcPz6T5H26kGYtXV1giqnjc0jQ+aVg/UprAhfZFq99mMNHKayU8LjOAmQZDbaskAPvm5NH069lz9MnOfbRl34+0/8gJqpmaQlNv6M+njCxrR5VVlnsGY00c2o/GZHalmUvW0MmzRdS4Ti3q0rwR9W3bnGqkqls+qfWlXMFxfHAsA2zeu19aP9WwAdCw3omXBQ8Y7enbhqo1TTUMfXEqxW0baATIcjborCzk5L44lgE27PqevuY38USnr/YfIvTFqeRYBgBgMOVKdHpi0SpHd8HRDPDO+m304dZdpgGEgOnIr6d5zx44EWQ6o4mEKBNlow6zhLajD04mx74EyqDdNvdN2vjUBGpe/xI5KHiFAOXVjz6nj7bv4fP+hcFTP7LCJeOK5tLp39zeHcPeGp5j6WDehi9pBQ/iuq/2lVNU4exBt5ZNaECHdPrtgKuC+/1gw/hm76EjhLY7nRzPAJAADnh0Hm1+ZhLBcgaEk0R/Wvhv+tvKTyV5ABxMXMFCG8SneDx0gs8M/HT0JL3DMnaIYB9asJyNLPpLShcYXegR9uxQUs381xoWAJ0ipG9Zvw5l8FkDHHAp8rKjCW7TZnYwsbbgW3qSp/g/DOpJT9x6bfDQCeIHPDI/bOmlXruiFed4BkDHcQZAHnwcCMl+dL5kuv0QC34gQ4fFrxoh7YZd30nT8MNv/odWfbmb/jnhN4QTwWp04vRZGsO/WgzsiJ4daWSfTtJhEpxCUqMvWZUNodTfV26SZomPHrtHkgWgra0bpUlaP7V8TgpzPANgOp975/VBzM7xGvzHoX1pZO9OBMMJPcLAQZ+APyhlnl2azwO2k8ZkdVXNtpQHEzPJy+NGmvJlAMbD39TrsqTZ5myxlxkgUPQcbnOnybPC1iGoNiyKgfoIRrFis0XfntWtnCIHdv2jWRIXLsE5hZHw5jauKxICIyrb1IYZCW3HO4qTyfEMMJnl72YJItc9Bw9TMc8SUMCks+rXDtrDKuL9R45LM056g7q6h0tC60PbBQOEIhLmfWa7loRfkhGt2LJLehnb+E15gUuzerXp3mszaCxr9IyWC2UdYKJ5rP3DC6Hy4Eavyy+TjrMZae/QdvQB7xROJUfLAW7t20UXN3j+mPD3JZIDiItYIXRZWnmHGd/9fEwyOct6ZB4dPGbe/wDSIg9sFfEyV4PLDiUw2tAZL0t1G8kcjPoQWm487h29BFxjYCABa6HX1nzBfgImUNsm9aWpf9hTr0hygVAwcdpmOIevfXycdP4vNE55f7aoRErr5pfPr+ZOZdcxVegHPrrVbersCipgzBDQEM7UUQwZ9UFZf6yfHTsDtGDBD0y3tGgT2wbMfv8T6t2mmTT4SIdpXutFDqpj7O2NCGmQ9pYM+A0KeCBpyjMLHFuqEewT0BYtQh/QF6eSYxmgUzN9r2KzeEsHgl+BUPEszMy1aC6v51jbtQhxSAOCXaBMmOa1nFEgjdwWOb3yatQXZfpYPjt2CWheT/tXgwGBiBZUePg45Tz5Mv/yu9KOHw7S3OWBAVQDEYIhrN94MVMjxCEN6HVeWmA02j29KeVt3CaVrZYHYWgL2qTlCUWvL1plxircsQxQt6a2U0k4cDjDa7VMeMs2+6a979BRTQaA/D6U5vMajz8jQlvQJi0bRL2+GJUd7XjHLgFVq2jzppE8P1LQ2CN3pFklnYFW5pRkt1ZU3MMdywB63rrgxsXIRZwWsmpaRTmtXpycRu2KtqBNWgQRsVPJsQwgr8VqwGEGgHw/XII2T89TGOL0XNpp1Ye26M1KMGJ1KjmWAfbyWq1H919nXkQslwMlUjKbb2sR4pAmXDJqi1Ffwq3PzvSOZQDY0ukRDDKMgA/N37VFY3qAtXahVLz1CcJfKCEN0poltAFt0SOjvujljXacYxmggJ1AGrl4fZKNMCbkZBhi1PPypvTetN+Vswoq2fUyefe+Jf3hXiZI9pAWeYwIdaMNeoQ+oC9OJccyACxz5L2+FnjYd8+6YziteOQuwnl65ToMzR2OaH3057HlNHjewg+opOD8NxdwjzCZoHJGHuRFGaGEOlAX6kTdWnt/OQ/6YOZkkJw+1lftvVasW6JSH1Spo/pdqRJTPmhAh1Zsn9dKMtWCOhhmW01YHdxMRZjkO7yZijdPL18APyHMlVqf3HUDtgZ4H5A9hX3381EqZHUwzM3AELJ1UoVCVAKEOlgFFLNBEO5AtKvlRUNZDgamew39qbukYDZR6XkhUrAMDkOcO/OfwSD5BoykxkxyvNYVJmNmBVRaZUQ73LFLgNzxaQv+Ld/ack1uP4U926rsBDhMirOllkAh021uu41NCxbleAbA2XoYXtpF7jqdKfmK8RWKQxji7CK0GW13OjmeAQDgPfMXSWf07QLT0/r3lJTWPVgc7hFmF8GfANqcCJQQDABFSy5/8iVU7WsFXJcriVK6Pc0GBGxBxH+4R5gdhDairYnicdyeXtuBnEEZUNXe8fxbwQ9BGSQ3jHalplFKj2elP9zbQTBRQxvR1kQhR28DlSAu4m/6uHnv//p9txC+M2CV3Gk9rBYRzI/Bv50HH21MJEooBgCwOOp1nE/wvMWeQmAI6gQ6xZ5CbnnuDUPBlRPaqmyD9Z+RssQYPEO6lvnwi9IBzBhUp1sFjEjQFiOppW4hcYxMSAYAXhCydJ86x9YtYrjjgK0e2oC2JColLAMAcJwCHjHzdbqbt1yYhmNFqAt1om60IZEpoRlABv6V1Z9R5ynPEU4IRZtQB+pCnZWBKgUDYCBwfAundUbPXii5fLV7cOBGFmWjDuVRMbvrimV5CbcLMAIHu4T3N++UnEZOzOkb9plAZfk4KzCbv+UD55Bq3x1Wpk+050ozA4QCj4GCIqbdxGfYOcTWiPTx0OEjL8pAWZVx8IGZZQZgoML+wgOEObEgHA4dxdN274ee5/OCu01XibTIg7woIxYUCSaRYK/siw1LgAuf5tY+xcGRXp+PPO7zKlg4dI4lfcH+fK5+7CXKYq/h+CpXTz7erUafsggXrmTguTvWpPxGEDAzJgl742Q6KawzgIvwE9FlAPjih4cOmfqzd614EAa27/QXJM9hj948OPiBaZwe/vPbH8ZVmAPmDCVgZkgB7A2T6SWwzgB+2sMHanTNYqEZC2WAFux1a0SvjrQ4TnJzSO3wJzuXircgB1gAk1AypU0E9hbJjsXY0FoDPvyU9MJdN1QwuFSmifYzBj7egw8bQ2ChJJNfEDXEXlmu8tk6A/hprbJQ5TO+uKEkeNxeN2O8NBMo4y6UZ/zygYGam/v8goqYVcDFBPYV8igCIj8NKReUkVPbnVrtIBcU8KYgh4dc8S2cvfOmlTPNDomWlDpYn+H508fHrCsz4W0fL3xY85XTvtxvOLtqMXaGrgEMb72KfWfPNKB1yy1tU6wzALfaPTB3CZvLn3fmJ/ck5HpH/6vopXG5ISHiVguBu17MY9c3+u7lmAGW+Fbm3ahVhtlw60sA1+Ty04tGFaJDc1miJkgfgTns9sZo8FGCy19qiLl+TYHY85tzM6k10pTu27k3qWVbPiPlaqyRRAr+cOs3kkcP7MMjPd6tV34ix2Hax4exzPgxIvJv8q5aPM2O/tqyBEgNyc7t5Xb51/PRKcMy8U4AD974rBsOVuJsPT76FCossqNzTi0DQh7s87HVww4JL8nwTG7G6BXSP5/f1YdW5xm7LjEBgOFgmSgjmMQ98KYXePzHBQPEje0I8Pi/6Fu1qOLBhghrsuUdQK7b5z3Mx25om/wsrrYjsK0MY9sKtpUBKD//nLeoeJif/Ptta6EoSEIAmAJbYGwnJPYyAFr28dJCX4l/kGAC+4YJWAJTYGtfqYGS7GcAlJu/+GtfUUlvvhPLQQBnK/+3SVgyplYK0cpryzZQtfDvd50sbVrvNVdSNXh87GZmd6BazgUaWKbrn8dr/khau0LfYZIFjGzdBWi2g7eIniTig/l0/kSmZmIRIe3zS12T7Nrq6SEaGwYoa4EnO3eQ30XjWH08hCvW1B3oNbiyxkG2T376AFJV7+rYfTAxpgwQHDwokFKqZTMjZHJYO76mc+f5qK6/emVfKgJTO1vywJgjoM8v4OtaX9GZ1VYVO0F8xY1AQCAgEBAICAQEAgIBgYBAQCAgEBAICAQEAgIBgYBAQCAgEBAICAQEAgIBgYBAQCAgEBAICAQEAhc0Av8D8Jq3SpwlYdsAAAAASUVORK5CYII=" alt="" width="64" height="64"><h1>Privacy</h1></header>
+<p>TabSensei processes tab information on your device when you choose a cleanup command or preview a set of tabs. It never sends your tab information to the developer or anyone else.</p>
+<h2>What TabSensei reads</h2>
+<p>The <code>contextMenus</code> permission adds the Tab Cleanup menu. When you choose a command or preview matches, the <code>tabs</code> permission lets TabSensei ask Chrome about open tabs in that window.</p>
+<p>TabSensei compares full web addresses (URLs), including query strings and fragments, to find matching pages and duplicates. The toolbar preview uses page titles and, when needed, paths to help you identify tabs. It uses tab and window IDs, tab positions, groups, and active and pinned states to decide which tabs to close or protect.</p>
+<p>For activity and sound commands, TabSensei checks when each tab was last activated, whether Chrome has unloaded it, and whether it is playing sound or muted. It does not read page contents or record audio.</p>
+<h2>Storage and sharing</h2>
+<p>TabSensei keeps tab details in memory during preview and cleanup. A temporary toolbar badge uses a tab ID and a result. If Chrome delays closing a tab, the running extension keeps its ID in memory until the request settles or the worker stops to avoid duplicate requests. It does not save browsing history, sell or share tab data, use analytics or advertising, or make automatic network requests. Local diagnostics report operation status, stages and counts without tab titles or URLs.</p>
+<p>Incognito access is off by default. If you enable it in Chrome, the same rules apply to private windows.</p>
+<p>TabSensei’s use of information received from Chrome APIs complies with the Chrome Web Store User Data Policy, including its Limited Use requirements.</p>
+<h2>Optional support email</h2>
+<p>If you email tabsensei.support@gmail.com, your email provider and Gmail deliver your address and message to TabSensei support. The extension attaches no tab data. Support emails are retained indefinitely for now. Please leave out sensitive information.</p>
+<p>Last updated <time datetime="2026-12-15">15 December 2026</time>.</p>
+<p><a href="mailto:tabsensei.support@gmail.com">Contact TabSensei support</a></p><aside>If you view this page on GitHub Pages, GitHub logs your IP address for security. This happens when you visit the website. The extension works offline.</aside></main></body></html>

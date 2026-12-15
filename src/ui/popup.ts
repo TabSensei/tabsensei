@@ -1,0 +1,405 @@
+import {
+  ArrowLeft, ChevronRight, CircleHelp, Clock, FileText, Globe,
+  LayoutGrid, LockKeyhole,
+} from 'lucide';
+import type { ExecutionResult } from '../background/execute-command.ts';
+import { validateSnapshot } from '../browser/tab-snapshot.ts';
+import { COMMAND_GROUPS, SHORTCUTS, INACTIVITY_AGES, INACTIVITY_MENU_LABEL, type CommandId } from '../core/commands.ts';
+import { review } from '../core/review.ts';
+import type { Confirmation } from '../core/review.ts';
+import type { Snapshot, Tab } from '../core/types.ts';
+import { urlKeys } from '../core/url-matching.ts';
+import { labels, symbols } from './commands.ts';
+import { element, icon, shortcut } from './controls.ts';
+
+const header = document.querySelector('header')!;
+const main = document.querySelector('main')!;
+const heading = document.querySelector('h1')!;
+const description = document.querySelector('#description')!;
+const content = document.querySelector('#content')!;
+const footer = document.querySelector('footer')!;
+const warning = element('p', 'This includes your current tab.', 'warning');
+warning.setAttribute('role', 'status');
+warning.id = 'current-warning';
+type Selection = ReadonlyMap<number, string | undefined>;
+type Screen = () => void;
+
+function count(n: number) { return n === 1 ? '1 tab' : n + ' tabs'; }
+
+function button(label: string, run: Screen, style: string) {
+  const b = element('button', label, style);
+  b.type = 'button';
+  b.onclick = run;
+  return b;
+}
+
+function screen(title: string, intro: string, back?: Screen, backLabel = 'Back') {
+  const brand = element('div', 'TabSensei', 'brand');
+  const logo = element('img');
+  logo.src = '../icons/icon-128.png';
+  logo.alt = '';
+  logo.width = logo.height = 30;
+  brand.prepend(logo);
+  header.replaceChildren(brand);
+  if (back) {
+    const link = button(backLabel, back, 'back');
+    link.prepend(icon(ArrowLeft));
+    header.prepend(link);
+  } else {
+    const help = element('a', 'Help');
+    help.href = 'popup-help.html';
+    help.prepend(icon(CircleHelp));
+    header.append(help);
+  }
+  heading.textContent = title;
+  description.textContent = intro;
+  content.replaceChildren();
+  content.className = '';
+  warning.hidden = true;
+  footer.className = '';
+  if (chrome.extension.inIncognitoContext) footer.textContent = 'Closed Incognito tabs can’t be reopened.';
+  else footer.replaceChildren(element('span', 'Reopen last closed tab'), shortcut());
+  main.scrollTop = 0;
+  heading.focus({ preventScroll: true });
+}
+
+function row(label: string, symbol: typeof Globe, run: Screen, detail?: string, amount?: number) {
+  const b = button('', run, 'command');
+  const name = element('span', label);
+  if (detail) name.append(element('small', detail));
+  b.append(icon(symbol), name);
+  if (amount !== undefined) b.append(element('strong', count(amount), 'count'));
+  if (amount === 0) {
+    b.disabled = true;
+    b.setAttribute('aria-describedby', 'empty-options');
+  } else b.append(icon(ChevronRight));
+  content.append(b);
+}
+
+// Capture the originating row before replacing the screen, including for keyboard users.
+function returnTo(render: Screen): Screen {
+  const scroll = main.scrollTop;
+  const index = Array.from(content.querySelectorAll('button')).indexOf(document.activeElement as HTMLButtonElement);
+  return () => {
+    render();
+    main.scrollTop = scroll;
+    content.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+  };
+}
+
+function command(id: CommandId, back: Screen) {
+  row(labels[id], symbols[id], () => load(id, returnTo(back)));
+}
+
+function home() {
+  screen('Which tabs should close?', 'Review first. Pinned tabs stay open.');
+  for (const { title, items } of SHORTCUTS) {
+    content.append(element('h2', title));
+    for (const item of items) {
+      if (item === 'age') row(INACTIVITY_MENU_LABEL + '…', Clock, () => load(item, returnTo(home)));
+      else if (item === 'website') row('Same Website…', Globe, () => load(item, returnTo(home)));
+      else command(item, home);
+    }
+  }
+  content.append(element('hr'));
+  row('All commands', LayoutGrid, () => all(returnTo(home)));
+}
+
+function all(back: Screen) {
+  screen('All commands', 'Choose a command to preview the matching tabs.', back, 'Home');
+  for (const { title, commands } of COMMAND_GROUPS) {
+    content.append(element('h2', title));
+    for (const { id } of commands) command(id, () => all(back));
+  }
+}
+
+interface Context {
+  snapshot: Snapshot;
+  anchor: Tab;
+  titles: Map<number, string>;
+  ambiguous: Set<number>;
+}
+
+function message(title: string, body: string, back: Screen, label = 'Choose another command') {
+  screen(title, body, home, 'Home');
+  content.append(button(label, back, 'primary'));
+}
+
+async function load(task: CommandId | 'website' | 'age', back: Screen, previous?: Selection) {
+  // Keep tab details confined to this review. Opening the launcher never queries tabs.
+  const pending = element('p', 'Checking this window…');
+  pending.setAttribute('role', 'status');
+  content.replaceChildren(pending);
+  main.scrollTop = 0;
+  let raw: chrome.tabs.Tab[];
+  try { raw = await chrome.tabs.query({ currentWindow: true }); }
+  catch { raw = []; }
+  if (!pending.isConnected) return;
+  const snapshot = validateSnapshot(raw);
+  if (!snapshot) {
+    message('Couldn’t read this window', 'Nothing closed. Check that the window is still open.',
+      () => load(task, back, previous), 'Try again');
+    return;
+  }
+  const anchor = snapshot.tabs.find(tab => tab.active)!;
+  const titles = new Map(raw.map(tab => [tab.id!, tab.title?.trim() || 'Untitled tab']));
+  const byName = new Map<string, Tab[]>();
+  for (const tab of snapshot.tabs) {
+    const keys = urlKeys(tab.url);
+    if (!keys) continue;
+    const key = JSON.stringify([titles.get(tab.id), keys.host]);
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key)!.push(tab);
+  }
+  const ambiguous = new Set<number>();
+  for (const tabs of byName.values()) {
+    if (new Set(tabs.map(tab => urlKeys(tab.url)?.page)).size > 1)
+      for (const tab of tabs) ambiguous.add(tab.id);
+  }
+  const ctx = { snapshot, anchor, titles, ambiguous };
+  const keys = urlKeys(anchor.url);
+  if (!keys && ['website', 'same-host', 'same-domain', 'duplicates-page'].includes(task)) {
+    message('This page can’t be matched', 'Choose an HTTP or HTTPS page to compare web addresses.', back);
+    return;
+  }
+  if (task === 'same-group' && (anchor.groupId === undefined || anchor.groupId < 0)) {
+    message('This tab isn’t in a group', 'Choose a tab in a group to review the other tabs in it.', back);
+    return;
+  }
+  if (task === 'age' || task === 'website') {
+    chooser(ctx, task, back);
+    return;
+  }
+  preview(ctx, review(snapshot, task), back, previous);
+}
+
+function chooser(ctx: Context, task: 'website' | 'age', back: Screen) {
+  const keys = urlKeys(ctx.anchor.url);
+  screen(task === 'website' ? 'Which pages match?' : INACTIVITY_MENU_LABEL,
+    task === 'website' ? 'Keep this tab. Choose which other pages to review.'
+      : 'Measured from when you switched to a tab or opened it in the background. Current and audible tabs stay open.', back);
+  const option = (id: CommandId, detail?: string) => {
+    const plan = review(ctx.snapshot, id);
+    row(scopeLabel(ctx, id), symbols[id], () => preview(ctx, plan, returnTo(() => chooser(ctx, task, back))),
+      detail, plan.selected.length);
+  };
+  if (keys && task === 'website') {
+    option('same-host', keys.host + ' · ignores a leading www.');
+    const sibling = ctx.snapshot.tabs.filter(t => !t.pinned).map(t => urlKeys(t.url))
+      .find(k => k && k.domain === keys.domain && k.host !== keys.host);
+    const example = sibling?.host || (keys.host.startsWith('mail.') ? 'docs.' : 'mail.') + keys.domain;
+    option('same-domain', keys.domain + (keys.hostOnly ? ' · any port' :
+      ' · all ports and subdomains, including ' + example));
+  } else {
+    for (const id of Object.keys(INACTIVITY_AGES) as (keyof typeof INACTIVITY_AGES)[]) option(id);
+  }
+  const note = element('p', 'Pinned tabs are excluded. Options with no matching tabs are unavailable.', 'note');
+  note.id = 'empty-options';
+  content.append(note);
+}
+
+function scopeLabel(ctx: Context, id: CommandId) {
+  return id === 'same-domain' && urlKeys(ctx.anchor.url)?.hostOnly ? 'Same Host, Any Port' : labels[id];
+}
+
+function address(ctx: Context, tab: Tab) {
+  if (!tab.url) return '';
+  try {
+    const url = new URL(tab.url);
+    return url.host + (ctx.ambiguous.has(tab.id) ? url.pathname : '');
+  } catch { return ''; }
+}
+
+function pageName(ctx: Context, tab: Tab) {
+  const name = element('span', '', 'name');
+  const title = ctx.titles.get(tab.id)!;
+  name.append(element('bdi', title));
+  const detail = address(ctx, tab);
+  name.title = [title, detail].filter(Boolean).join(' · ');
+  if (detail) name.append(element('small', detail));
+  return name;
+}
+
+interface CopyGroup {
+  title: string;
+  retained: string;
+  candidates: number[];
+}
+
+function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Selection) {
+  const { snapshot, anchor } = ctx;
+  const duplicates = plan.command === 'all-duplicates' || plan.command === 'duplicates-page';
+  const title = plan.command in INACTIVITY_AGES
+    ? INACTIVITY_MENU_LABEL + ' ' + labels[plan.command] : scopeLabel(ctx, plan.command);
+  const n = plan.selected.length;
+  if (!n) {
+    message(duplicates ? 'No extra unpinned copies' : 'No matching tabs',
+      duplicates ? (plan.command === 'all-duplicates' ? 'One unpinned copy per page stays open alongside any pinned copies.' : 'This tab and pinned copies stay open.') + ' Links to different sections count separately.'
+        : 'No eligible tabs for “' + title + '” in this window. Pinned tabs stay open.', back);
+    return;
+  }
+  screen(title, '', back);
+  const keys = urlKeys(anchor.url);
+  const scope = plan.command === 'all-duplicates' ? 'Keeps one unpinned copy per page plus any pins.'
+    : plan.command === 'duplicates-page' ? 'Keeps this tab and any pins.'
+    : plan.command === 'same-host' ? keys?.host
+    : plan.command === 'same-domain' ? keys?.domain + ' · any port' : undefined;
+  content.className = 'review';
+  const groups: CopyGroup[] = [];
+  const eligible = new Set(plan.selected);
+  // A refresh may remove a selection. Never opt newly eligible tabs in.
+  const checked = new Set(snapshot.tabs.filter(t => eligible.has(t.id) && !t.active &&
+    (!previous || (t.url && previous.get(t.id) === t.url))).map(t => t.id));
+  const choices = new Map<number, (value: boolean) => void>();
+  const close = button('', async () => {
+    const request = { ...plan, selected: [...checked], includeActive: checked.has(anchor.id) };
+    header.replaceChildren();
+    footer.replaceChildren();
+    content.replaceChildren();
+    warning.hidden = true;
+    heading.textContent = 'Closing ' + count(checked.size) + '…';
+    description.textContent = '';
+    heading.focus();
+    await confirmSelection(request, groups, new Map(snapshot.tabs.filter(t => checked.has(t.id)).map(t => [t.id, t.url])));
+  }, 'primary');
+  close.setAttribute('aria-live', 'polite');
+  footer.className = 'actions';
+  footer.replaceChildren(warning, button('Cancel', () => window.close(), 'cancel'), close);
+  if (n > 3) {
+    const bulk = element('div', '', 'bulk');
+    const select = (value: boolean) => {
+      for (const [id, set] of choices) if (!value || id !== anchor.id) set(value);
+      update();
+    };
+    bulk.append(button(eligible.has(anchor.id) ? 'Select other tabs' : 'Select all', () => select(true), 'cancel'),
+      button('Clear selection', () => select(false), 'cancel'));
+    content.append(bulk);
+  }
+
+  function update() {
+    description.textContent = checked.size + ' of ' + count(n) + ' selected. ' + (scope || 'Pinned tabs stay open.');
+    close.textContent = 'Close ' + count(checked.size);
+    close.disabled = !checked.size;
+    warning.hidden = !checked.has(anchor.id);
+    if (warning.hidden) close.removeAttribute('aria-describedby');
+    else close.setAttribute('aria-describedby', warning.id);
+  }
+  function choice(tab: Tab, kept?: Tab) {
+    const label = element('label', '', 'choice');
+    const box = element('input');
+    box.type = 'checkbox';
+    box.checked = checked.has(tab.id);
+    const status = element('strong', box.checked ? 'Close' : 'Keep');
+    const position = 'Tab ' + (tab.index + 1) + (tab.active ? ' · Current tab' : '');
+    const activation = plan.command in INACTIVITY_AGES && tab.lastActivated !== undefined
+      ? 'Last activated ' + new Date(tab.lastActivated).toLocaleString() : '';
+    box.setAttribute('aria-label', ['Close ' + position, ctx.titles.get(tab.id), address(ctx, tab), activation]
+      .filter(Boolean).join(', '));
+    const set = (value: boolean) => {
+      box.checked = value;
+      if (value) checked.add(tab.id);
+      else checked.delete(tab.id);
+      status.textContent = value ? 'Close' : 'Keep';
+    };
+    choices.set(tab.id, set);
+    box.onchange = () => { set(box.checked); update(); };
+    const compact = kept && ctx.titles.get(kept.id) === ctx.titles.get(tab.id);
+    const name = compact ? element('span', position) : pageName(ctx, tab);
+    if (!compact) name.append(element('small', position));
+    if (activation) name.append(element('small', activation));
+    label.append(box, name, status);
+    if (ctx.ambiguous.has(tab.id)) {
+      const line = element('div', '', 'inspect');
+      const show = button('Show tab', async () => {
+        try { await chrome.tabs.update(tab.id, { active: true }); window.close(); }
+        catch { show.textContent = 'Unavailable'; show.disabled = true; }
+      }, 'cancel');
+      show.title = 'Switch to tab ' + (tab.index + 1) + ' and exit this preview';
+      show.setAttribute('aria-label', show.title);
+      line.append(label, show);
+      content.append(line);
+    } else content.append(label);
+  }
+  if (duplicates) {
+    const copies = new Map<string, Tab[]>();
+    for (const tab of snapshot.tabs) {
+      const key = urlKeys(tab.url)?.page;
+      if (!key) continue;
+      if (!copies.has(key)) copies.set(key, []);
+      copies.get(key)!.push(tab);
+    }
+    for (const tabs of copies.values()) {
+      if (!tabs.some(tab => eligible.has(tab.id))) continue;
+      const keep = tabs.find(tab => !eligible.has(tab.id) &&
+        (plan.command === 'duplicates-page' ? tab.id === anchor.id : !tab.pinned))!;
+      const group = element('div', '', 'group-heading');
+      const name = pageName(ctx, keep);
+      group.setAttribute('role', 'heading');
+      group.setAttribute('aria-level', '2');
+      group.setAttribute('aria-label', name.title + ', keeping tab ' + (keep.index + 1));
+      group.append(icon(FileText), name);
+      const kept = element('div', '', 'keep');
+      const why = keep.active ? 'Current tab' : 'Leftmost unpinned copy';
+      groups.push({
+        title: ctx.titles.get(keep.id)!,
+        retained: keep.active ? 'Kept the current tab' : 'Kept the leftmost unpinned copy',
+        candidates: tabs.filter(tab => eligible.has(tab.id)).map(tab => tab.id),
+      });
+      kept.append(icon(LockKeyhole), element('span', 'Tab ' + (keep.index + 1) + ' · ' + why), element('strong', 'Keep'));
+      content.append(group, kept);
+      for (const tab of tabs) if (eligible.has(tab.id)) choice(tab, keep);
+    }
+  } else {
+    for (const tab of snapshot.tabs) if (eligible.has(tab.id)) choice(tab);
+  }
+  update();
+}
+
+async function confirmSelection(request: Confirmation, groups: CopyGroup[], previous: Selection) {
+  const { command, selected } = request;
+  const retry = () => load(command, home, previous);
+  let result: ExecutionResult;
+  try {
+    result = await chrome.runtime.sendMessage(request);
+    if (!result) throw new Error('Missing worker response');
+  } catch {
+    message('Couldn’t verify the result', 'Check which tabs are still open before trying again.', retry, 'Review remaining tabs');
+    return;
+  }
+  if (result.status === 'changed') {
+    const explanation = result.reason === 'anchor' ? 'The original tab is no longer active in this window.'
+      : result.reason === 'eligibility' ? 'Some selected tabs can no longer be closed with this command.'
+      : 'The pages, tab order or matches may have changed.';
+    message('Review the list again', explanation + ' Nothing closed. Check the updated list.', retry, 'Refresh preview');
+  } else if (result.status === 'busy') {
+    message('Cleanup in progress', 'Wait for the other cleanup to finish, then review again.', retry, 'Refresh preview');
+  } else if (result.status === 'unresolved') {
+    const open = result.stillOpen === undefined ? '' : ' (' + result.stillOpen + ' still open in this window)';
+    message('Confirmed closed: ' + count(result.removed),
+      result.pending + ' unconfirmed' + open + ', ' + result.failed + ' failed, ' + result.skipped +
+      ' skipped. Check for unsaved changes. Chrome may still finish closing tabs. Nothing will be retried automatically.',
+      () => load(command, home, new Map()), 'Review remaining tabs');
+  } else if (result.status === 'completed') {
+    screen('Closed ' + count(result.removed), 'Pinned tabs stayed open.', home, 'Home');
+    const closed = new Set(selected);
+    for (const group of groups) {
+      const total = group.candidates.filter(id => closed.has(id)).length;
+      if (!total) continue;
+      const row = element('div', '', 'keep');
+      const name = element('span', '', 'name');
+      name.append(element('bdi', group.title), element('small', group.retained));
+      row.append(name, element('strong', total + ' closed'));
+      content.append(row);
+    }
+    content.append(element('p', chrome.extension.inIncognitoContext ? 'Incognito tabs can’t be restored.'
+      : 'Repeat the shortcut below to reopen more tabs, one at a time. Chrome may not restore unsaved changes.', 'note'),
+      button('Done', () => window.close(), 'primary'));
+  } else if (result.stage === 'remove') {
+    message('Closed ' + result.removed + ' of ' + count(result.selected),
+      'Chrome couldn’t close ' + count(result.failed) + '. Check what’s still open before trying again.', retry, 'Review remaining tabs');
+  } else {
+    message('Couldn’t complete cleanup', 'Check what’s still open before trying again.', retry, 'Refresh preview');
+  }
+}
+
+home();
