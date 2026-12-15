@@ -40,7 +40,8 @@ changes and cannot reopen closed Incognito tabs.
 Duplicate cleanup keeps different fragments such as `#/doc/1` and `#/doc/2`
 separate. **Duplicates in This Window** keeps the active unpinned copy, or the leftmost
 unpinned copy when none is active. Pinned copies stay open too.
-See [the matching and safety rules](SPEC.md) for examples and exceptions.
+For example, `http://www.example.com/notes/` and `https://example.com/notes`
+count as copies. Adding `?page=2` to just one of them keeps the pages separate.
 
 ## Build and install locally
 

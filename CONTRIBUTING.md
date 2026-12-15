@@ -28,10 +28,12 @@ Reopen the popup to see UI changes. The watcher only updates `dist/`.
 | Offline help and privacy pages | [src/ui](src/ui) |
 | Build, ZIP generation and browser fixtures | [scripts](scripts) and [dev/fixtures](dev/fixtures) |
 
-Read [SPEC.md](SPEC.md) before changing behavior. Add regression coverage
-for the affected command. Check pinned tabs, multiple windows, missing metadata
-and the last remaining tab. Preserve local processing and explain any requested
-permission changes. Keep real browsing data out of tests, logs and screenshots.
+Before changing a command, review the [command catalog](src/core/commands.ts),
+[selection rules](src/core/select-tabs.ts) and [safety checks](src/core/safety.ts).
+Add regression coverage for the affected command. Check pinned tabs, multiple
+windows, missing metadata and the last remaining tab. Preserve local processing
+and explain any requested permission changes. Keep real browsing data out of
+tests, logs and screenshots.
 
 ## Test a change
 
