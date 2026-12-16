@@ -10,11 +10,14 @@ test('an unanswered native prompt protects the draft across retries and worker r
   try {
     const { cdp, attach, targets } = browser;
     const worker = await attach(browser.worker.targetId);
+    // The target can be visible to CDP before extension APIs are installed.
+    await poll(async () => await cdp.evaluate(worker, '!!globalThis.chrome?.tabs?.create') ? true : undefined);
     const popup = new URL('ui/popup.html', browser.worker.url).href;
     const draft = 'data:text/html,Unsaved';
     const tabId = (url: string) => poll(async () => (await targets()).find(t => t.url === url)?.targetId);
     await cdp.evaluate(worker, `chrome.tabs.create({url:${JSON.stringify(popup)}})`);
     const host = await attach(await tabId(popup));
+    await poll(async () => await cdp.evaluate(host, 'document.readyState === "complete" && !!globalThis.chrome?.tabs') ? true : undefined);
     await cdp.evaluate(worker, `chrome.tabs.create({url:${JSON.stringify(draft)}})`);
     const page = await attach(await tabId(draft));
     await cdp.send('Page.bringToFront', {}, page);

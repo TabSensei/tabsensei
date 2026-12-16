@@ -8,7 +8,7 @@ import { MENU_ITEMS } from '../../src/background/menus.ts';
 import { launchExtension, eventually, bounded, invokeBundle, tabIds, waitForLoadedTabs } from './harness.ts';
 
 for (const directory of ['dist', 'release/extracted']) {
-  test(`${directory}: file access off/on and incognito opt-in preserve window isolation`, {timeout:60000}, async () => {
+  test(`${directory}: file access off/on and incognito opt-in preserve window isolation`, {timeout:90000}, async () => {
     const browser = await launchExtension(directory);
     const folder = await mkdtemp(join(tmpdir(), 'tabsensei-file-'));
     try {
@@ -21,7 +21,10 @@ for (const directory of ['dist', 'release/extracted']) {
         const api = chrome as unknown as { developerPrivate: { updateProfileConfiguration(options: object, callback: () => void): void } };
         api.developerPrivate.updateProfileConfiguration({inDeveloperMode:true}, resolve);
       }));
-      const current = () => browser.context.serviceWorkers().find(w => new URL(w.url()).host === id)!;
+      // Chrome can expose a retiring worker and its replacement together.
+      // Keep the handle from the actual reload event until it is replaced.
+      let activeWorker = browser.worker;
+      const current = () => activeWorker;
       let configured = await current().evaluate(async () => ({
         file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
         incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
@@ -41,14 +44,18 @@ for (const directory of ['dist', 'release/extracted']) {
             if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve();
           });
         }), {id,fileAccess,incognitoAccess}),15000);
-        await next;
+        if (next) activeWorker = await next;
         configured = {file:fileAccess,incognito:incognitoAccess};
+        // Use a fresh extension document for permission checks. A retiring
+        // worker may return undefined as its permission callbacks are torn down.
+        await host.goto(new URL('ui/help.html', current().url()).href);
         await eventually(async () => {
-          assert.deepEqual(await current().evaluate(async () => ({
+          assert.deepEqual(await host.evaluate(async () => ({
             file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
             incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
           })), {file:fileAccess,incognito:incognitoAccess});
         });
+        await host.goto('about:blank');
         await eventually(() => current().evaluate(async items => {for (const item of items) await chrome.contextMenus.update(item.id,{type:item.type??'normal'});},MENU_ITEMS));
       }
       async function closeFixtureWindow(windowId: number) {
