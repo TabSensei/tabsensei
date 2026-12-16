@@ -4,8 +4,11 @@ import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
 import { review, type Confirmation } from '../../src/core/review.ts';
 import { bounded, eventually, launchExtension } from './harness.ts';
 
-for (const answer of ['stay', 'leave', 'unanswered', 'late leave', 'stay and navigate']) {
-  test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 45000 }, async () => {
+for (const answer of ['stay', 'leave', 'unanswered', 'late leave', 'stay and navigate', 'unanswered retry']) {
+  const scenario = answer === 'unanswered retry'
+    ? 'an unanswered prompt protects the draft across retries and worker restarts'
+    : answer + ' releases the worker for another cleanup';
+  test('unsaved page prompt: ' + scenario, { timeout: 45000 }, async () => {
     const browser = await launchExtension('release/extracted');
     try {
       const { context, base, worker } = browser;
@@ -47,6 +50,34 @@ for (const answer of ['stay', 'leave', 'unanswered', 'late leave', 'stay and nav
         assert.equal(result.status, 'completed');
         assert.equal(result.removed, 1);
         await eventually(async () => assert.ok(draft.isClosed()));
+      }
+      if (answer === 'unanswered retry') {
+        // Keep Chrome's prompt open past both the removal timeout and the
+        // late recovery interval. A second tabs.remove would discard edits.
+        try {
+          await new Promise(resolve => setTimeout(resolve, 5500));
+          const request = await plan();
+          assert.deepEqual(request.selected, initial.selected);
+          const retry = async () => {
+            const result = await send(request);
+            assert.equal(result.status, 'unresolved');
+            assert.equal(result.removed, 0);
+            assert.equal(result.stillOpen, 1);
+            assert.ok(!draft.isClosed());
+          };
+          await retry();
+          const session = await context.newCDPSession(anchor);
+          await session.send('ServiceWorker.enable');
+          await worker.evaluate(() => Reflect.set(globalThis, 'promptMarker', true));
+          await session.send('ServiceWorker.stopAllWorkers');
+          await session.send('ServiceWorker.startWorker', { scopeURL: new URL('/', worker.url()).href });
+          await eventually(async () => assert.equal(await worker.evaluate(() => Reflect.get(globalThis, 'promptMarker')), undefined));
+          await session.detach();
+          await retry();
+        } finally {
+          if (!draft.isClosed()) await prompt.dismiss();
+        }
+        return;
       }
       if (answer === 'late leave') {
         await prompt.accept();

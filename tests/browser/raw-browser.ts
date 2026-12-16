@@ -52,21 +52,14 @@ export interface TargetInfo { targetId: string; type: string; url: string; title
 export async function launchRaw(directory: string, options: { executable?: string; stable?: boolean; headless?: boolean; dark?: boolean } = {}) {
   const profile = await mkdtemp(join(tmpdir(), 'tabsensei-raw-'));
   const executable = options.executable ?? process.env['TABSENSEI_CHROMIUM_PATH'] ?? chromium.executablePath();
-  // Use Chrome's own ID for Windows paths. Reuse the stable test browser's
-  // unpacked loader in this disposable, loopback-only debugging session.
-  const loadViaProtocol = (options.stable ?? process.env['TABSENSEI_STABLE'] === '1') ||
-    (process.platform === 'win32' && options.headless);
+  const stable = options.stable ?? process.env['TABSENSEI_STABLE'] === '1';
   const path = resolve(directory);
   const child = spawn(executable, [
     `--user-data-dir=${profile}`, '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1',
     '--no-first-run', '--no-default-browser-check', '--use-mock-keychain', '--password-store=basic', '--disable-background-networking', '--disable-component-update',
     '--disable-sync', '--disable-default-apps', '--disable-audio-output',
-    // Match Playwright's isolated test launches on hosted runners without
-    // a usable Chromium sandbox. Never apply this to local or headed runs.
-    ...(process.env['GITHUB_ACTIONS'] === 'true' && options.headless && process.platform !== 'darwin'
-      ? ['--no-sandbox'] : []),
     ...(options.headless ? ['--headless=new'] : []), ...(options.dark ? ['--force-dark-mode'] : []),
-    ...(loadViaProtocol ? ['--enable-unsafe-extension-debugging'] : [`--load-extension=${path}`]), 'about:blank',
+    ...(stable ? ['--enable-unsafe-extension-debugging'] : [`--load-extension=${path}`]), 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
   let logs = ''; child.stderr.on('data', data => { logs += String(data); });
   let protocol: Protocol | undefined;
@@ -81,14 +74,14 @@ export async function launchRaw(directory: string, options: { executable?: strin
   try {
     const address = await poll(async () => {
       if (child.exitCode !== null || child.signalCode !== null) throw new Error(`Browser exited: ${logs}`);
-      try { const [port, endpoint] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).trim().split(/\r?\n/); return `ws://127.0.0.1:${port}${endpoint}`; }
+      try { const [port, endpoint] = (await readFile(join(profile, 'DevToolsActivePort'), 'utf8')).trim().split('\n'); return `ws://127.0.0.1:${port}${endpoint}`; }
       catch { return undefined; }
     });
     const socket = new WebSocket(address);
     await new Promise<void>((resolve, reject) => { socket.addEventListener('open', () => resolve(), { once: true }); socket.addEventListener('error', () => reject(new Error('WebSocket failed')), { once: true }); });
     protocol = new Protocol(socket);
     let extensionId = createHash('sha256').update(path).digest('hex').slice(0,32).replace(/[0-9a-f]/g, digit => String.fromCharCode(97 + parseInt(digit,16)));
-    if (loadViaProtocol) extensionId = (await protocol.send<{id:string}>('Extensions.loadUnpacked', { path })).id;
+    if (stable) extensionId = (await protocol.send<{id:string}>('Extensions.loadUnpacked', { path })).id;
     const cdp = protocol;
     async function targets() { return (await cdp.send<{ targetInfos: TargetInfo[] }>('Target.getTargets')).targetInfos; }
     const worker = await poll(async () => (await targets()).find(target => target.type === 'service_worker' && target.url === `chrome-extension://${extensionId}/background.js`));
