@@ -21,51 +21,44 @@ for (const directory of ['dist', 'release/extracted']) {
         const api = chrome as unknown as { developerPrivate: { updateProfileConfiguration(options: object, callback: () => void): void } };
         api.developerPrivate.updateProfileConfiguration({inDeveloperMode:true}, resolve);
       }));
-      let activeWorker = browser.worker;
-      const current = () => activeWorker;
       const popup = new URL('ui/popup.html', browser.worker.url()).href;
       async function inspectRecovery() {
         assert.equal(await host.evaluate(async () => chrome.runtime.sendMessage({
           type: 'inspect', windowId: (await chrome.windows.getCurrent()).id,
         })), null);
       }
-      let configured = await current().evaluate(async () => ({
-        file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
-        incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
-      }));
+
+      // Permission changes reload the extension. Use a fresh extension page
+      // for Chrome API calls instead of holding a worker across reloads.
       async function configure(fileAccess: boolean, incognitoAccess: boolean) {
-        const changed = configured.file !== fileAccess || configured.incognito !== incognitoAccess;
-        await bounded(settings.evaluate(({id,fileAccess,incognitoAccess}) => new Promise<void>((resolve,reject) => {
-          const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
-          api.developerPrivate.updateExtensionConfiguration({extensionId:id,fileAccess,incognitoAccess}, () => {
-            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve();
-          });
-        }), {id,fileAccess,incognitoAccess}),15000);
-        // Chrome can briefly expose multiple workers during a permission
-        // reload. The first serviceworker event may belong to a retiring one.
-        // Use a fresh popup to verify permissions and wake the live worker.
-        await eventually(async () => {
-          const workers = browser.context.serviceWorkers().filter(worker => worker.url() === browser.worker.url());
-          assert.equal(workers.length, 1);
-          const worker = workers[0]!;
-          if (changed) assert.ok(worker !== activeWorker, 'Waiting for the extension to reload');
-          await host.goto(popup);
-          assert.deepEqual(await host.evaluate(async () => ({
-            file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
-            incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
-          })), {file:fileAccess,incognito:incognitoAccess});
-          await inspectRecovery();
-          await worker.evaluate(async items => {
-            for (const item of items) await chrome.contextMenus.update(item.id, { type: item.type ?? 'normal' });
-          }, MENU_ITEMS);
-          activeWorker = worker;
-        }, 15000);
-        configured = {file:fileAccess,incognito:incognitoAccess};
+        const permissions = { fileAccess, incognitoAccess };
         await host.goto('about:blank');
+        await bounded(settings.evaluate(options => new Promise<void>((resolve, reject) => {
+          const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
+          api.developerPrivate.updateExtensionConfiguration(options, () => {
+            if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+            else resolve();
+          });
+        }), { extensionId: id, ...permissions }), 15000, 'changing permissions');
+
+        // Chrome can temporarily block extension URLs during reload. Reopen
+        // the page until both flags and the real worker's reply are current.
+        await eventually(async () => {
+          await host.goto(popup, { timeout: 4000 });
+          const actual = await bounded(host.evaluate(async () => ({
+            fileAccess: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
+            incognitoAccess: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
+          })), 3000, 'reading permissions');
+          assert.deepEqual(actual, permissions);
+          await bounded(inspectRecovery(), 3000, 'waiting for the reloaded worker');
+        }, 15000, `reloading with file access ${fileAccess} and Incognito access ${incognitoAccess}`);
+        await eventually(() => host.evaluate(async items => {
+          for (const item of items) await chrome.contextMenus.update(item.id, { type: item.type ?? 'normal' });
+        }, MENU_ITEMS), 10000, 'verifying menus after reload');
       }
+
       async function closeFixtureWindow(windowId: number) {
-        // windows.remove can resolve before onRemoved reaches the worker.
-        await bounded(current().evaluate(async id => {
+        await bounded(host.evaluate(async id => {
           const removed = new Promise<void>(resolve => {
             function onRemoved(closedId: number) {
               if (closedId !== id) return;
@@ -76,52 +69,50 @@ for (const directory of ['dist', 'release/extracted']) {
           });
           await chrome.windows.remove(id);
           await removed;
-        }, windowId), 10000);
-        // The popup's inspect request queues behind the worker's discard.
-        // Let both finish before a permission change reloads the extension.
-        await host.goto(popup);
-        await inspectRecovery();
-        await host.goto('about:blank');
+        }, windowId), 10000, 'closing the fixture window');
+        // Let the worker process the window removal before the next reload.
+        await bounded(inspectRecovery(), 10000, 'checking recovery after window closure');
       }
-      for (const allowed of [false, true]) {
-        await configure(true, false);
-        const state = await current().evaluate(async fileURL => {
+      await configure(true, false);
+      for (const allowed of [true, false]) {
+        const state = await host.evaluate(async fileURL => {
           const win = await chrome.windows.create({url:fileURL});
           const anchor = win!.tabs![0]!.id!;
           const pin = await chrome.tabs.create({windowId:win!.id!,url:fileURL,pinned:true,active:false});
           const duplicate = await chrome.tabs.create({windowId:win!.id!,url:fileURL,active:false});
           return {windowId:win!.id!,anchor,pin:pin.id!,duplicate:duplicate.id!};
         }, fileURL);
-        // Finish loading while file URLs are still visible to the worker.
-        await waitForLoadedTabs(current(), state.windowId);
-        await configure(allowed, false);
-        if (!allowed) await assert.rejects(current().evaluate(url => chrome.tabs.create({url}),fileURL), /file access/i);
-        await invokeBundle(current(),directory,'duplicates-page',state.anchor);
-        assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor,state.duplicate]);
-        await invokeBundle(current(),directory,'tabs-right',state.anchor);
-        assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor]);
+        // Finish loading while file URLs are still visible to the extension.
+        await waitForLoadedTabs(host, state.windowId);
+        if (!allowed) {
+          await configure(false, false);
+          await assert.rejects(host.evaluate(url => chrome.tabs.create({url}), fileURL), /file access/i);
+        }
+        await invokeBundle(host,directory,'duplicates-page',state.anchor);
+        assert.deepEqual(await tabIds(host,state.windowId),[state.pin,state.anchor,state.duplicate]);
+        await invokeBundle(host,directory,'tabs-right',state.anchor);
+        assert.deepEqual(await tabIds(host,state.windowId),[state.pin,state.anchor]);
         await closeFixtureWindow(state.windowId);
       }
-      await configure(false, false);
-      assert.equal(await current().evaluate(async () => await chrome.windows.create({incognito:true,url:'about:blank'})), null);
-      assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
+      assert.equal(await host.evaluate(async () => await chrome.windows.create({incognito:true,url:'about:blank'})), null);
+      assert.equal(await host.evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
       await configure(false,true);
-      const privateWindow = await current().evaluate(async () => (await chrome.windows.getAll()).find(w => w.incognito)!.id!);
-      const state = await current().evaluate(async ({ windowId, base }) => {
+      const privateWindow = await host.evaluate(async () => (await chrome.windows.getAll()).find(w => w.incognito)!.id!);
+      const state = await host.evaluate(async ({ windowId, base }) => {
         const anchor=(await chrome.tabs.query({windowId}))[0]!.id!;
         const pin=await chrome.tabs.create({windowId,pinned:true,url:'about:blank',active:false});
         const right=await chrome.tabs.create({windowId,url:base + '/Private',active:false});
         return {anchor,pin:pin.id!,right:right.id!};
       },{windowId:privateWindow,base:browser.base});
-      await waitForLoadedTabs(current(), privateWindow);
-      await eventually(async () => assert.equal(await current().evaluate(async id => (await chrome.tabs.get(id)).url, state.right), browser.base + '/Private'));
-      const normalBefore = await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id));
-      await invokeBundle(current(),directory,'tabs-right',state.anchor);
-      assert.deepEqual(await tabIds(current(),privateWindow),[state.pin,state.anchor]);
-      assert.deepEqual(await current().evaluate(() => chrome.storage.session.get('lastCleanup')), {});
-      assert.deepEqual(await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id)),normalBefore);
+      await waitForLoadedTabs(host, privateWindow);
+      await eventually(async () => assert.equal(await host.evaluate(async id => (await chrome.tabs.get(id)).url, state.right), browser.base + '/Private'));
+      const normalBefore = await host.evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id));
+      await invokeBundle(host,directory,'tabs-right',state.anchor);
+      assert.deepEqual(await tabIds(host,privateWindow),[state.pin,state.anchor]);
+      assert.deepEqual(await host.evaluate(() => chrome.storage.session.get('lastCleanup')), {});
+      assert.deepEqual(await host.evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id)),normalBefore);
       await configure(false,false);
-      assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
+      assert.equal(await host.evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
       // Close the disposable private window before shutting down Playwright's
       // persistent default context (which does not own that extra context).
       await configure(false,true);
