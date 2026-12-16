@@ -4,7 +4,7 @@ import { review } from '../core/review.ts';
 import type { Confirmation } from '../core/review.ts';
 import { safeClosureIds } from '../core/safety.ts';
 import { selectTabs } from '../core/select-tabs.ts';
-import { isBrowserId, validateSnapshot } from '../browser/tab-snapshot.ts';
+import { isBrowserId, stillSafe, validateSnapshot } from '../browser/tab-snapshot.ts';
 import type { ClickedTab, TabBrowser } from '../core/types.ts';
 
 export interface ExecutionResult {
@@ -24,8 +24,19 @@ function empty(status: ExecutionResult['status'], stage?: ExecutionResult['stage
   return { status, selected: 0, removed: 0, failed: 0, ...(stage === undefined ? {} : { stage }) };
 }
 
-// A timeout cannot cancel Chrome's request. Keep its ID reserved until Chrome
-// settles the original promise, even after the caller receives its final result.
+// Chrome may never settle a cancelled beforeunload request. Suppress quick
+// repeats, then allow a fresh, explicitly requested cleanup to try again.
+type Reservations = Map<number, Promise<void>>;
+function reserve(pending: Reservations, id: number, removal: Promise<void>, ms: number) {
+  pending.set(id, removal);
+  const release = () => {
+    if (pending.get(id) === removal) pending.delete(id);
+    clearTimeout(timer);
+  };
+  const timer = setTimeout(release, ms);
+  void removal.then(release, release);
+}
+
 const expired = Symbol('expired');
 async function bounded<T>(work: Promise<T>, ms: number): Promise<T | typeof expired> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -38,21 +49,18 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T | typeof expi
 
 export async function executeCommand(
   browser: TabBrowser, commandId: unknown, clicked?: ClickedTab, now: number = Date.now(), confirmation?: Confirmation,
-  pending = new Set<number>(), timeoutMs = 5000, recovery?: Recovery,
+  pending: Reservations = new Map(), timeoutMs = 5000, recovery?: Recovery,
 ): Promise<ExecutionResult> {
   if (!isImplementedCommand(commandId)) return empty('ignored');
-  if (clicked !== undefined && (!isBrowserId(clicked?.id) || !isBrowserId(clicked?.windowId))) return empty('noop');
+  if (!isBrowserId(clicked?.id) || !isBrowserId(clicked?.windowId)) return empty('noop');
   let snapshot;
   try {
-    const query = clicked === undefined ? { currentWindow: true as const } : { windowId: clicked.windowId };
-    const raw = await bounded(browser.query(query), timeoutMs);
+    const raw = await bounded(browser.query({ windowId: clicked.windowId }), timeoutMs);
     if (raw === expired) return empty('failed', 'query');
-    snapshot = validateSnapshot(raw, clicked?.windowId);
+    snapshot = validateSnapshot(raw, clicked.windowId);
   } catch { return empty('failed', 'query'); }
   if (!snapshot) return empty(confirmation ? 'changed' : 'noop');
-  const anchor = clicked === undefined
-    ? snapshot.tabs.find(tab => tab.active)
-    : snapshot.tabs.find(tab => tab.id === clicked.id);
+  const anchor = snapshot.tabs.find(tab => tab.id === clicked.id);
   if (!anchor) return confirmation ? { ...empty('changed'), reason: 'anchor' } : empty('noop');
   let selected: readonly number[];
   if (confirmation) {
@@ -74,27 +82,40 @@ export async function executeCommand(
   }
   if (selected.length === 0) return empty('noop');
   const windowId = snapshot.windowId;
+  const byId = new Map(snapshot.tabs.map(tab => [tab.id, tab]));
   const unresolved = new Set<number>();
-  let next = 0;
+  const late = new Map<number, Promise<void>>();
   const confirmed = new Set<number>();
+  let next = 0;
   let failed = 0;
+  let skipped = 0;
   async function removeNext(): Promise<void> {
-    while (!unresolved.size) {
+    while (!late.size) {
       const id = selected[next++];
       if (id === undefined) return;
-      if (pending.has(id)) { unresolved.add(id); return; }
-      pending.add(id);
+      if (pending.has(id)) { unresolved.add(id); continue; }
+      // A previous removal may have waited on a dialog. Recheck the actual
+      // target just before dispatch, without relying on shifting tab indices.
       try {
-        const removal = Promise.resolve().then(() => browser.remove(id)).finally(() => pending.delete(id));
-        if (await bounded(removal, timeoutMs) === expired) unresolved.add(id);
-        else confirmed.add(id);
+        const live = await bounded(browser.get(id), timeoutMs);
+        if (late.size) return;
+        if (live === expired || !stillSafe(live, byId.get(id)!)) { skipped++; continue; }
+      } catch { skipped++; continue; }
+      try {
+        const removal = browser.remove(id);
+        if (await bounded(removal, timeoutMs) === expired) {
+          unresolved.add(id);
+          late.set(id, removal);
+          reserve(pending, id, removal, timeoutMs);
+        } else confirmed.add(id);
       } catch { failed++; }
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, selected.length) }, () => removeNext()));
   const removed = confirmed.size;
-  const batch = removed && recovery
-    ? await recovery.record(windowId, snapshot.tabs.filter(t => confirmed.has(t.id))).catch(() => undefined)
+  const batch = (removed || late.size) && recovery
+    ? await recovery.record(windowId, snapshot.tabs.filter(t => confirmed.has(t.id)),
+        Array.from(late, ([id, removal]) => ({ tab: byId.get(id)!, removal }))).catch(() => undefined)
     : undefined;
   const available = batch ? { recovery: batch } : {};
   if (unresolved.size) {
@@ -111,11 +132,12 @@ export async function executeCommand(
     return result;
   }
   return { ...available, status: failed > 0 ? 'failed' : 'completed', selected: selected.length, removed, failed,
+    ...(skipped ? { skipped } : {}),
     ...(failed > 0 ? { stage: 'remove' as const } : {}) };
 }
 
 export function createCommandExecutor(browser: TabBrowser, clock: () => number = Date.now, timeoutMs = 5000, recovery?: Recovery) {
-  const pending = new Set<number>();
+  const pending: Reservations = new Map();
   let running = false;
   const execute = async (commandId: unknown, clicked?: ClickedTab, confirmation?: Confirmation): Promise<ExecutionResult> => {
     if (!isImplementedCommand(commandId)) return empty('ignored');

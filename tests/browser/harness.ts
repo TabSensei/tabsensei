@@ -122,6 +122,7 @@ export async function invokeBundle(worker: Worker, directory: string, command: s
     let queried = false;
     const api = {
       tabs: {
+        get: (id: number) => chrome.tabs.get(id),
         query: async (query: chrome.tabs.QueryInfo) => { queried = true; return chrome.tabs.query(query); },
         remove: (id: number) => chrome.tabs.remove(id),
       },

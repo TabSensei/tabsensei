@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { executeCommand } from '../../src/background/execute-command.ts';
 import type { TabBrowser } from '../../src/core/types.ts';
-import { tab } from '../fixtures.ts';
+import { tab, lookup } from '../fixtures.ts';
 
 function browser(raw: unknown[], failId?: number) {
   const queries: unknown[] = [];
   const removed: number[] = [];
   const api: TabBrowser = {
+    get: lookup(raw),
     async query(query) { queries.push(query); return raw; },
     async remove(id) { removed.push(id); if (id === failId) throw new Error('Vanished'); },
   };
@@ -37,11 +38,11 @@ test('supplied missing/moved tab never falls back to active', async () => {
   assert.deepEqual(fixture.removed, []);
 });
 
-test('absent context resolves current-window active tab', async () => {
+test('absent context never targets another window', async () => {
   const fixture = browser([tab(2, 0), tab(1, 1), tab(3, 2)]);
-  await executeCommand(fixture.api, 'tabs-right');
-  assert.deepEqual(fixture.queries, [{ currentWindow: true }]);
-  assert.deepEqual(fixture.removed, [3]);
+  assert.equal((await executeCommand(fixture.api, 'tabs-right')).status, 'noop');
+  assert.deepEqual(fixture.queries, []);
+  assert.deepEqual(fixture.removed, []);
 });
 
 test('malformed supplied context causes no browser query or fallback', async () => {
@@ -72,7 +73,7 @@ test('zero matches and invalid snapshots are successful no-ops', async () => {
 test('query failure closes nothing and reports failure', async () => {
   const fixture = browser([]);
   fixture.api.query = () => Promise.reject(new Error('Window vanished'));
-  assert.equal((await executeCommand(fixture.api, 'tabs-right')).status, 'failed');
+  assert.equal((await executeCommand(fixture.api, 'tabs-right', { id: 1, windowId: 7 })).status, 'failed');
   assert.deepEqual(fixture.removed, []);
 });
 

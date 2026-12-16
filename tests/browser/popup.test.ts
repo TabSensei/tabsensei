@@ -185,6 +185,52 @@ test('identical report titles present safe distinct paths and accessible group l
       assert.equal(await page.getByRole('checkbox', { name }).count(), 1);
     }
     assert.doesNotMatch(await page.locator('body').innerHTML(), /private|sensitive/);
-    assert.equal(await page.getByText('Show tab').count(), 2);
+    const show = page.getByRole('button', { name: /^Show tab [0-9]+ and exit this preview$/ });
+    assert.equal(await show.count(), 2);
+    const index = Number((await show.first().getAttribute('aria-label'))!.split(' ')[2]) - 1;
+    await b.worker.evaluate(async index => {
+      const [tab] = await chrome.tabs.query({ currentWindow: true, index });
+      await chrome.tabs.remove(tab!.id!);
+    }, index);
+    await show.first().click();
+    assert.equal(await page.getByRole('button', { name: 'Unavailable' }).count(), 1);
+  } finally { await b.close(); }
+});
+
+test('website preview explains subdomains and Back refreshes the count and keyboard focus', { timeout: 30000 }, async () => {
+  const b = await launchExtension('release/extracted');
+  try {
+    const { context, worker } = b;
+    const host = context.pages()[0]!;
+    await host.goto(new URL('ui/help.html', worker.url()).href);
+    await context.route('https://*.example.com/**', route => route.fulfill({ body: 'Test', contentType: 'text/html' }));
+    for (const site of ['docs', 'docs', 'mail']) {
+      const tab = await context.newPage();
+      await tab.goto('https://' + site + '.example.com/a');
+    }
+    const windowId = await worker.evaluate(async () => (await chrome.windows.getCurrent()).id!);
+    await waitForLoadedTabs(worker, windowId);
+    await worker.evaluate(id => chrome.action.openPopup({ windowId: id }), windowId);
+    await host.waitForFunction(() => chrome.extension.getViews({ type: 'popup' })[0]?.document.querySelector('button'));
+    const popup = await host.evaluateHandle(() => chrome.extension.getViews({ type: 'popup' })[0]!);
+    const click = (name: string) => eventually(async () => assert.ok(await popup.evaluate((win, name) => {
+      const button = Array.from(win.document.querySelectorAll('button')).find(b => b.textContent?.startsWith(name));
+      if (!button || button.disabled) return false;
+      button.focus();
+      button.click();
+      return true;
+    }, name)));
+    await click('Same Website');
+    await click('Domain and Subdomains');
+    await eventually(async () => assert.match(await popup.evaluate(win => win.document.querySelector('#description')!.textContent!),
+      /all ports and subdomains/));
+    await worker.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ url: 'https://docs.example.com/*' });
+      await chrome.tabs.remove(tab!.id!);
+    });
+    await waitForLoadedTabs(worker, windowId);
+    await click('Back');
+    await eventually(async () => assert.match(await popup.evaluate(win => win.document.activeElement?.textContent ?? ''),
+      /Domain and Subdomains.*1 tab/));
   } finally { await b.close(); }
 });

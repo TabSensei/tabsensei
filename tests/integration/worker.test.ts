@@ -22,6 +22,7 @@ function backend() {
       },
     },
     tabs: {
+      async get(id: number) { return (await this.query()).find(t => t.id === id); },
       async query() { return [tab(1, 0), { ...tab(2, 1), url: 'https://secret.invalid/private', title: 'PRIVATE TITLE' }]; },
       async remove() { throw new Error('https://secret.invalid/private PRIVATE TITLE'); },
       async create(properties: unknown) { createdTabs.push(properties); },

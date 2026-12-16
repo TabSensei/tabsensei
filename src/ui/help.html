@@ -32,7 +32,7 @@
 <dt>All Other Tabs</dt><dd>Keep the clicked tab and close other unpinned tabs.</dd>
 <dt>Duplicates of This Page</dt><dd>Keep this tab and close other unpinned copies, even if this tab is pinned.</dd>
 <dt>Duplicates in This Window</dt><dd>Keep one unpinned copy per page, preferring the active copy and otherwise the leftmost unpinned copy. Pinned copies stay open in addition.</dd>
-<dt>Same Host and Port</dt><dd>Match other pages on the same host and port, ignoring one leading “www.”</dd>
+<dt>Same Host and Port</dt><dd>Match other pages on the same host and port, ignoring one leading “www.” only when it is a subdomain of a registered domain.</dd>
 <dt>Domain and Subdomains</dt><dd>Include sibling sites such as docs.example.com and mail.example.com across ports. Private tenants such as alice.github.io and bob.github.io stay separate. For IP addresses, local names and unknown suffixes, Same Host, Any Port requires the exact hostname.</dd>
 <dt>Other Tabs in This Group</dt><dd>Keep this tab and close other tabs in its group. An ungrouped tab has no matches.</dd>
 <dt>Ungrouped Tabs</dt><dd>Close tabs outside groups. You can include the current tab in the toolbar.</dd>
@@ -43,9 +43,9 @@
 <h2>How page matching works</h2>
 <p>Host, domain, and duplicate commands match only HTTP and HTTPS pages. File and browser-internal pages do not participate.</p>
 <p>Both duplicate commands keep different URL fragments separate. For example, <code>/app#/doc/1</code> and <code>/app#/doc/2</code> can open different documents. Links to different sections of a page also stay open.</p>
-<p>Duplicate matching ignores HTTP versus HTTPS, hostname case, one leading “www.” and one trailing path slash. Path case, query text and order, credentials, and nondefault ports must match.</p>
+<p>Duplicate matching ignores HTTP versus HTTPS, hostname case, one leading “www.” on a registered domain’s subdomains and one trailing path slash. Path case, query text and order, credentials, and nondefault ports must match.</p>
 <h2>Safety and recovery</h2>
-<p>The toolbar rechecks the window before closing. If the list changes, refresh it and review your choices. Tabs can still change during removal. If Chrome asks about unsaved changes, answer the prompt and check which tabs remain. A pending request can still finish after TabSensei stops waiting. TabSensei never retries automatically.</p>
+<p>The toolbar rechecks the window before closing. If the list changes, refresh it and review your choices. Pages still loading stay open. TabSensei checks each tab again before asking Chrome to close it. Tabs can still change during removal. If Chrome asks about unsaved changes, answer the prompt and check which tabs remain. A pending request can still finish after TabSensei stops waiting. TabSensei never retries automatically. After choosing Stay, wait five seconds after the result before retrying that tab. For a delayed closure, check the toolbar again for recovery before the original deadline.</p>
 <p>Choose <strong>Reopen last cleanup</strong> on the result screen or open the toolbar in the original window within five minutes. This works after right-click cleanup too. The count includes only web pages Chrome confirmed closed. A new cleanup that closes regular tabs replaces the previous batch.</p>
 <p>TabSensei temporarily keeps eligible web addresses in memory. Reopening loads them in background tabs near their original positions. It cannot recover unsaved work, page history or tab groups. Retry failed pages before the original deadline. Recovery ends when you close the original window or restart Chrome.</p>
 <p>Incognito tabs, file and internal pages, and addresses with embedded usernames or passwords are excluded. If batch recovery is unavailable, use Chrome’s <strong>Reopen closed tab</strong> command with <kbd>⌘ Shift T</kbd> on macOS or <kbd>Ctrl Shift T</kbd> on Windows/Linux. Repeat for more tabs. Chrome may lose unsaved changes and cannot reopen closed Incognito tabs.</p>

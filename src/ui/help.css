@@ -15,7 +15,7 @@ dt { font-weight: 700; margin-top: 16px; }
 dd { margin: 4px 0 12px; }
 
 body { background: light-dark(#fffefd, #0c252b); color: light-dark(#142024, #f5f9f8); }
-body.action-popup > nav { position: sticky; top: 0; }
+body.action-popup > nav { position: sticky; top: 0; z-index: 1; }
 nav { max-width: 42rem; margin: auto; }
 a { text-underline-offset: 3px; }
 .back { font-size: .94rem; display: inline-block; padding: 5px 0; margin-bottom: 8px; }
@@ -32,13 +32,14 @@ body.action-popup { box-sizing: border-box; width: 440px; min-width: 440px; padd
 .action-popup.quick-help .brand { display: inline-flex; margin-right: 24px; vertical-align: middle; }
 .action-popup.quick-help nav { display: inline-block; vertical-align: middle; }
 #commands { scroll-margin-top: 52px; }
-.action-popup .back { position: sticky; top: 0; display: block; background: light-dark(#fffefd,#0c252b); }
+.action-popup .back { position: sticky; top: 0; z-index: 1; display: block; background: light-dark(#fffefd,#0c252b); }
 .action-popup.quick-help h2:first-of-type { margin-top: 12px; font-size: 1.52rem; line-height: 1.15; }
 .example { border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: light-dark(#e9f5f2, #173a41); }
 .example label { display: block; text-transform: uppercase; font-size: .76rem; font-weight: 700; letter-spacing: .07em; color: light-dark(#075767, #81e7d9); }
 select { font: inherit; font-weight: 650; font-size: 1.14rem; color: inherit; background: transparent; border: 0; max-width: 100%; padding: 2px 0; }
 #strip { margin-top: 14px; display: grid; grid-template-columns: .8fr 1fr 1.45fr 1fr; gap: 3px; text-align: center; font-size: .85rem; }
-#strip span { display: flex; align-items: center; justify-content: center; min-height: 46px; font-weight: 650; border-radius: 9px 9px 0 0; margin-bottom: 5px; color: #10282c; }
+#strip .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#strip div > span { display: flex; align-items: center; justify-content: center; min-height: 46px; font-weight: 650; border-radius: 9px 9px 0 0; margin-bottom: 5px; color: #10282c; }
 #strip svg { width: 18px; }
 .stay { color: light-dark(#065649, #95eddd); }
 .close { color: light-dark(#8f3e13, #ffc79e); }
@@ -49,5 +50,5 @@ select { font: inherit; font-weight: 650; font-size: 1.14rem; color: inherit; ba
 .keys kbd { border: 1px solid light-dark(#a7b5b7,#699499); border-radius: 5px; padding: 1px 6px; font-size: .84rem; }
 .example select { cursor: pointer; border: 1px solid light-dark(#92bcb5,#548c89); padding: 5px 8px; width: 100%; margin-top: 6px; font-size: 1rem; border-radius: 7px; background: light-dark(#fffefd,#0c252b); }
 #strip { grid-template-columns: repeat(4, minmax(0,1fr)); }
-#strip span { gap: 3px; flex-wrap: wrap; }
+#strip div > span { gap: 3px; flex-wrap: wrap; }
 .action-popup.quick-help h2:first-of-type { font-size: 1.32rem; }

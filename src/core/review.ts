@@ -30,6 +30,6 @@ export function review(snapshot: Snapshot, command: CommandId, now = Date.now())
   const anchorId = snapshot.tabs.find(tab => tab.active)!.id;
   const selected = [...safeClosureIds(snapshot, selectTabs(snapshot, anchorId, command, now))];
   const revision = JSON.stringify([snapshot.windowId, anchorId, command, selected,
-    snapshot.tabs.map(tab => [tab.id, tab.index, tab.url, tab.pinned, tab.groupId])]);
+    snapshot.tabs.map(tab => [tab.id, tab.index, tab.url, !!tab.navigating, tab.pinned, tab.groupId])]);
   return { command, windowId: snapshot.windowId, anchorId, revision, selected };
 }

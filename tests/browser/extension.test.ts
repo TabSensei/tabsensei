@@ -22,9 +22,11 @@ for (const directory of ['dist', 'release/extracted']) {
       await eventually(async () => assert.equal(
         await worker.evaluate(tabId => chrome.action.getBadgeText({ tabId }), state.clicked), '0'));
       assert.equal(await worker.evaluate(tabId => chrome.action.getBadgeText({ tabId }), state.right2), '');
-      // Missing context resolves the current-window active tab.
+      // Missing context cannot authorize a cleanup in any window.
       await worker.evaluate(id => chrome.tabs.update(id, { active: true }), state.left);
-      await invokeBundle(worker, directory, 'tabs-right');
+      assert.deepEqual(await invokeBundle(worker, directory, 'tabs-right'), { queried: false });
+      assert.deepEqual(await tabIds(worker, state.windowId), [state.pin, state.left, state.clicked, state.right2]);
+      await invokeBundle(worker, directory, 'tabs-right', state.left);
       await eventually(async () => assert.deepEqual(await tabIds(worker, state.windowId), [state.pin, state.left]));
       const extensionId = new URL(worker.url()).host;
       const help = await context.newPage();

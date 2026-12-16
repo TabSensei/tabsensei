@@ -94,3 +94,15 @@ test('duplicates retain clicked even when pinned, ignore ineligible URLs and for
   assert.deepEqual(selectTabs(state, 4, 'duplicates-page'), []);
   assert.deepEqual(selectTabs(state, 999, 'all-duplicates'), []);
 });
+
+test('www is removed only below a registrable domain, never across tenant or local boundaries', () => {
+  for (const host of ['github.io', 'github.io.', 'blogspot.com', 'co.uk', 'ck', 'localhost', 'myapp.local:3000', 'printer.home.arpa']) {
+    const a = 'https://www.' + host + '/a';
+    const b = 'https://' + host + '/a';
+    const snapshot = validateSnapshot([tab(1, 0, { url: a }), tab(2, 1, { url: b })])!;
+    for (const command of ['same-host', 'same-domain', 'duplicates-page', 'all-duplicates'] as const)
+      assert.deepEqual(selectTabs(snapshot, 1, command), [], host + ' ' + command);
+  }
+  assert.equal(urlKeys('http://www./a')?.host, 'www.');
+  assert.equal(urlKeys('https://www.alice.github.io/')?.host, 'alice.github.io');
+});

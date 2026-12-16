@@ -4,8 +4,8 @@ import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
 import { review, type Confirmation } from '../../src/core/review.ts';
 import { bounded, eventually, launchExtension } from './harness.ts';
 
-for (const answer of ['stay', 'leave', 'unanswered']) {
-  test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 25000 }, async () => {
+for (const answer of ['stay', 'leave', 'unanswered', 'late leave']) {
+  test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 45000 }, async () => {
     const browser = await launchExtension('release/extracted');
     try {
       const { context, base, worker } = browser;
@@ -48,6 +48,14 @@ for (const answer of ['stay', 'leave', 'unanswered']) {
         assert.equal(result.removed, 1);
         await eventually(async () => assert.ok(draft.isClosed()));
       }
+      if (answer === 'late leave') {
+        await prompt.accept();
+        await eventually(async () => {
+          assert.ok(draft.isClosed());
+          assert.ok((await worker.evaluate(() => chrome.storage.session.get('lastCleanup')))['lastCleanup']);
+        });
+        return;
+      }
       const saved = await worker.evaluate(() => chrome.storage.session.get('lastCleanup'));
       assert.equal(!!saved['lastCleanup'], answer === 'leave');
       const id = await worker.evaluate(async () => (await chrome.tabs.create({ active: false, url: 'about:blank' })).id!);
@@ -60,6 +68,19 @@ for (const answer of ['stay', 'leave', 'unanswered']) {
       });
       const next = await plan();
       assert.ok(next.selected.includes(id));
+      if (answer === 'stay') {
+        await draft.evaluate(() => { window.onbeforeunload = null; });
+        const retried = await send(next);
+        assert.equal(retried.removed, 1);
+        assert.equal(retried.pending, 1);
+        assert.ok(!draft.isClosed());
+        assert.ok(!(await worker.evaluate(() => chrome.tabs.query({}))).some(t => t.id === id));
+        // Only another explicit command after the guard expires may retry the draft.
+        await new Promise(resolve => setTimeout(resolve, 5100));
+        assert.ok(!draft.isClosed());
+        assert.equal((await send(await plan())).removed, 1);
+        return;
+      }
       const followUp = await send({ ...next, selected: [id] });
       assert.equal(followUp.status, 'completed');
       assert.equal(followUp.removed, 1);

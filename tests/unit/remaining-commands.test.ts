@@ -4,7 +4,7 @@ import { COMMANDS, INACTIVITY_AGES } from '../../src/core/commands.ts';
 import { selectTabs } from '../../src/core/select-tabs.ts';
 import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
 import { executeCommand } from '../../src/background/execute-command.ts';
-import { tab } from '../fixtures.ts';
+import { tab, lookup } from '../fixtures.ts';
 
 const now = 2_000_000_000;
 const age = 8 * 24 * 60 * 60 * 1000;
@@ -29,6 +29,7 @@ for (const { id } of COMMANDS) {
       const raw = records.map(record => ({ ...record, pinned: pin }));
       raw.push({ ...records[1]!, id: 99, index: 99, windowId: 8 });
       const result = await executeCommand({
+        get: lookup(raw),
         async query(query) { assert.deepEqual(query, { windowId: 7 }); return raw; },
         async remove(id) { removed.push(id); },
       }, id, { id: 2, windowId: 7 }, now);
@@ -76,7 +77,8 @@ test('snapshot extracts validated behavior metadata and never retains title or m
 test('all-selecting commands preserve an active survivor when they would empty a window', async () => {
   for (const command of ['ungrouped', 'discarded', 'audible'] as const) {
     const removed: number[] = [];
-    await executeCommand({ async query() { return [records[0], records[2]].map(record => ({ ...record, groupId: -1 })); },
+    const raw = [records[0], records[2]].map(record => ({ ...record, groupId: -1 }));
+    await executeCommand({ get: lookup(raw), async query() { return raw; },
       async remove(id) { removed.push(id); } }, command, { id: 1, windowId: 7 }, now);
     assert.deepEqual(removed, [2]);
   }

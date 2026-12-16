@@ -16,7 +16,8 @@ function illustrate() {
       label.append(i === 2 ? 'Mail' : 'Notes');
     } else if (i === 2) label.textContent = 'This tab';
     else label.append(icon(i === 0 ? Pin : keep ? Check : X));
-    if (i === 0) label.setAttribute('aria-label', duplicates ? 'Pinned Notes' : 'Pinned tab');
+    const position = 'Tab ' + (i + 1) + (i === 0 ? ', pinned' : '');
+    label.prepend(element('span', position + ' ', 'visually-hidden'));
     tab.append(label, element('strong', keep ? 'Keep' : 'Close'));
     strip.append(tab);
   }

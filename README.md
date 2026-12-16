@@ -31,7 +31,9 @@ analytics or background cleanup.
 Right-click keeps the clicked and active tabs. The toolbar lets you include the
 current tab individually when eligible. Bulk selection skips it. Pinned tabs
 stay open. If the list changes, review it again. New and navigated tabs start
-unchecked on refresh. Chrome can still change tabs during cleanup.
+unchecked on refresh. TabSensei skips loading pages and checks each target
+again before asking Chrome to close it. Chrome can still change a tab between
+that check and removal.
 
 **Last Activated** measures from when you switched to a tab or opened it in the
 background. Even a page you just left can qualify after a long read. These
@@ -40,7 +42,10 @@ commands skip the active tab and tabs Chrome reports as audible.
 A right-click result appears briefly on the pinned toolbar icon. If Chrome
 asks about unsaved work, answer the prompt and check the remaining tabs.
 TabSensei stops waiting after five seconds per removal. Chrome may still
-finish the request.
+finish the request. After a timeout, other tabs can still be cleaned up.
+Wait five more seconds before explicitly retrying a tab you chose to keep.
+A late confirmation can join the same cleanup while the worker is running,
+until the original deadline. Open the toolbar again to see the updated count.
 
 ## Reopen last cleanup
 
@@ -48,7 +53,8 @@ Use **Reopen last cleanup** on the result screen or open the toolbar in the
 original window within five minutes, including after a right-click command.
 TabSensei reopens confirmed HTTP and HTTPS pages in the background near their
 original positions. It does not restore tab groups, unsaved forms or page
-history. Failed pages can be retried until the original deadline.
+history. A request accepted before expiry finishes opening its pages.
+Failed pages can be retried until the original deadline.
 
 Only the latest regular cleanup that closed tabs is kept. Incognito tabs, URLs
 with embedded credentials, file pages and internal pages are excluded. Closing
@@ -62,7 +68,8 @@ Duplicate cleanup keeps different fragments such as `#/doc/1` and `#/doc/2`
 separate. **Duplicates in This Window** keeps the active unpinned copy, or the leftmost
 unpinned copy when none is active. Pinned copies stay open too.
 For example, `http://www.example.com/notes/` and `https://example.com/notes`
-count as copies. Adding `?page=2` to just one of them keeps the pages separate.
+count as copies. The leading `www.` is ignored only when it is a subdomain
+of a registered domain. Local names and separate tenants stay distinct. Adding `?page=2` to just one of them keeps the pages separate.
 
 ## Build and install locally
 

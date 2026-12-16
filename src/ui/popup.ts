@@ -88,8 +88,8 @@ function row(label: string, symbol: typeof Globe, run: Screen, detail?: string, 
 function returnTo(render: Screen): Screen {
   const scroll = main.scrollTop;
   const index = Array.from(content.querySelectorAll('button')).indexOf(document.activeElement as HTMLButtonElement);
-  return () => {
-    render();
+  return async () => {
+    await render();
     main.scrollTop = scroll;
     content.querySelectorAll('button')[index]?.focus({ preventScroll: true });
   };
@@ -253,11 +253,11 @@ function chooser(ctx: Context, task: 'website' | 'age', back: Screen) {
       : 'Measured from when you switched to a tab or opened it in the background. Current and audible tabs stay open.', back);
   const option = (id: CommandId, detail?: string) => {
     const plan = review(ctx.snapshot, id);
-    row(scopeLabel(ctx, id), symbols[id], () => preview(ctx, plan, returnTo(() => chooser(ctx, task, back))),
+    row(scopeLabel(ctx, id), symbols[id], () => preview(ctx, plan, returnTo(() => load(task, back))),
       detail, plan.selected.length);
   };
   if (keys && task === 'website') {
-    option('same-host', keys.host + ' · ignores a leading www.');
+    option('same-host', keys.host + (keys.hostOnly ? '' : ' · ignores www. only on subdomains'));
     const sibling = ctx.snapshot.tabs.filter(t => !t.pinned).map(t => urlKeys(t.url))
       .find(k => k && k.domain === keys.domain && k.host !== keys.host);
     const example = sibling?.host || (keys.host.startsWith('mail.') ? 'docs.' : 'mail.') + keys.domain;
@@ -316,7 +316,7 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
   const scope = plan.command === 'all-duplicates' ? 'Keeps one unpinned copy per page plus any pins.'
     : plan.command === 'duplicates-page' ? 'Keeps this tab and any pins.'
     : plan.command === 'same-host' ? keys?.host
-    : plan.command === 'same-domain' ? keys?.domain + ' · any port' : undefined;
+    : plan.command === 'same-domain' ? keys?.domain + (keys?.hostOnly ? ' · any port' : ' · all ports and subdomains') : undefined;
   content.className = 'review';
   const groups: CopyGroup[] = [];
   const eligible = new Set(plan.selected);
@@ -385,9 +385,14 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
       const line = element('div', '', 'inspect');
       const show = button('Show tab', async () => {
         try { await chrome.tabs.update(tab.id, { active: true }); window.close(); }
-        catch { show.textContent = 'Unavailable'; show.disabled = true; }
+        catch {
+          show.textContent = 'Unavailable';
+          show.removeAttribute('aria-label');
+          show.removeAttribute('title');
+          show.disabled = true;
+        }
       }, 'cancel');
-      show.title = 'Switch to tab ' + (tab.index + 1) + ' and exit this preview';
+      show.title = 'Show tab ' + (tab.index + 1) + ' and exit this preview';
       show.setAttribute('aria-label', show.title);
       line.append(label, show);
       content.append(line);
@@ -397,7 +402,7 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
     const copies = new Map<string, Tab[]>();
     for (const tab of snapshot.tabs) {
       const key = urlKeys(tab.url)?.page;
-      if (!key) continue;
+      if (!key || tab.navigating) continue;
       if (!copies.has(key)) copies.set(key, []);
       copies.get(key)!.push(tab);
     }
@@ -450,8 +455,12 @@ async function confirmSelection(request: Confirmation, groups: CopyGroup[], prev
     const open = result.stillOpen === undefined ? '' : ' (' + result.stillOpen + ' still open in this window)';
     message('Confirmed closed: ' + count(result.removed),
       result.pending + ' unconfirmed' + open + ', ' + result.failed + ' failed, ' + result.skipped +
-      ' skipped. Check for unsaved changes. Chrome may still finish closing tabs. Nothing will be retried automatically.',
+      ' skipped. Check for unsaved changes. After choosing Stay, wait five seconds before retrying. Check the toolbar for late closures.',
       () => load(command, home, new Map()), 'Review remaining tabs');
+  } else if (result.skipped) {
+    message('Closed ' + result.removed + ' of ' + count(result.selected),
+      count(result.skipped) + ' skipped because the tabs changed or could not be verified.' +
+      (result.failed ? ' ' + result.failed + ' failed.' : ''), retry, 'Review remaining tabs');
   } else if (result.status === 'completed') {
     screen('Closed ' + count(result.removed), 'Pinned tabs stayed open.', home, 'Home');
     const closed = new Set(selected);

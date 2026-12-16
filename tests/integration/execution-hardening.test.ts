@@ -1,19 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createCommandExecutor } from '../../src/background/execute-command.ts';
-import { tab } from '../fixtures.ts';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void; let reject!: (reason: unknown) => void;
-  const promise = new Promise<T>((res, rej) => { resolve = res; reject = rej; });
-  return { promise, resolve, reject };
-}
+import { tab, lookup, deferred } from '../fixtures.ts';
 
 test('overlaps are ignored during query and removal; four attempts maximum in flight', async () => {
   const query = deferred<unknown[]>(); let queries = 0;
   const attempts: number[] = []; const pending = new Map<number, ReturnType<typeof deferred<void>>>();
   let active = 0; let maxActive = 0;
   const execute = createCommandExecutor({
+    get: lookup(Array.from({ length: 11 }, (_, index) => tab(index + 1, index))),
     query() { queries++; return query.promise; },
     async remove(id) {
       attempts.push(id); active++; maxActive = Math.max(maxActive, active);
@@ -48,6 +43,7 @@ test('query rejection, synchronous throw, malformed snapshot and clock error all
   for (const kind of ['rejection', 'throw', 'malformed', 'clock']) {
     let first = true; let clockFirst = true;
     const execute = createCommandExecutor({
+      get: lookup([]),
       query() {
         if (first) { first = false;
           if (kind === 'throw') throw new Error('query');
@@ -65,7 +61,7 @@ test('query rejection, synchronous throw, malformed snapshot and clock error all
 
 test('synchronous remove failure still attempts every selected ID exactly once', async () => {
   const attempts: number[] = [];
-  const execute = createCommandExecutor({ async query() { return [tab(1, 0), tab(2, 1), tab(3, 2)]; },
+  const execute = createCommandExecutor({ get: lookup([tab(1, 0), tab(2, 1), tab(3, 2)]), async query() { return [tab(1, 0), tab(2, 1), tab(3, 2)]; },
     remove(id) { attempts.push(id); throw new Error('synthetic'); } });
   assert.equal((await execute('tabs-right', { id: 1, windowId: 7 })).failed, 2);
   assert.deepEqual(attempts, [2, 3]);
