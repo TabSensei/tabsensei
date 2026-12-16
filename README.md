@@ -107,6 +107,12 @@ For browser tests, install the pinned Chromium build with
 `npx playwright install chromium`, then run `npm run test:browser`.
 See [CONTRIBUTING.md](CONTRIBUTING.md) for workflows, testing and packaging.
 
+## Inspiration
+
+[Tab Ninja](https://github.com/harshjv/tab-ninja) by harshjv inspired
+TabSensei’s approach to closing tabs from the right-click menu.
+TabSensei is an independent project.
+
 ## Support and license
 
 For help, email [TabSensei Support](mailto:tabsensei.support@gmail.com).
