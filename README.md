@@ -31,7 +31,9 @@ analytics or background cleanup.
 Right-click keeps the clicked and active tabs. The toolbar lets you include the
 current tab individually when eligible. Bulk selection skips it. Pinned tabs
 stay open. If the list changes, review it again. New and navigated tabs start
-unchecked on refresh. Chrome can still change tabs during cleanup.
+unchecked on refresh. TabSensei skips loading pages and checks each target
+again before asking Chrome to close it. Chrome can still change a tab between
+that check and removal.
 
 **Last Activated** measures from when you switched to a tab or opened it in the
 background. Even a page you just left can qualify after a long read. These
@@ -40,7 +42,15 @@ commands skip the active tab and tabs Chrome reports as audible.
 A right-click result appears briefly on the pinned toolbar icon. If Chrome
 asks about unsaved work, answer the prompt and check the remaining tabs.
 TabSensei stops waiting after five seconds per removal. Chrome may still
-finish the request.
+finish the request. After a timeout, other tabs can still be cleaned up.
+Chrome can leave the request pending after you choose Stay. TabSensei
+skips that tab to avoid forcing an unanswered prompt to close. Close the tab
+yourself when ready. To protect against retries after a worker restart,
+TabSensei remembers only the pending tab ID in Chrome's session memory.
+For five seconds after timeout a late confirmation can join the same cleanup.
+Chrome can also report a manual close of the unchanged tab in that interval.
+A delayed closure alone never replaces an earlier recovery batch. Open the
+toolbar again to see the updated count.
 
 ## Reopen last cleanup
 
@@ -48,7 +58,8 @@ Use **Reopen last cleanup** on the result screen or open the toolbar in the
 original window within five minutes, including after a right-click command.
 TabSensei reopens confirmed HTTP and HTTPS pages in the background near their
 original positions. It does not restore tab groups, unsaved forms or page
-history. Failed pages can be retried until the original deadline.
+history. A request accepted before expiry finishes opening its pages.
+Failed pages can be retried until the original deadline.
 
 Only the latest regular cleanup that closed tabs is kept. Incognito tabs, URLs
 with embedded credentials, file pages and internal pages are excluded. Closing
@@ -62,7 +73,8 @@ Duplicate cleanup keeps different fragments such as `#/doc/1` and `#/doc/2`
 separate. **Duplicates in This Window** keeps the active unpinned copy, or the leftmost
 unpinned copy when none is active. Pinned copies stay open too.
 For example, `http://www.example.com/notes/` and `https://example.com/notes`
-count as copies. Adding `?page=2` to just one of them keeps the pages separate.
+count as copies. The leading `www.` is ignored only when it is a subdomain
+of a registered domain. Local names and separate tenants stay distinct. Adding `?page=2` to just one of them keeps the pages separate.
 
 ## Build and install locally
 
@@ -92,6 +104,8 @@ For a guided test in a separate browser profile, see the [local demo](dev/fixtur
 - **contextMenus** puts the commands in Chrome's page menu.
 - **storage** keeps one batch of full web addresses (including query strings and
   fragments), positions, window ID and expiry in Chrome’s in-memory session storage.
+  It also protects unresolved close requests by ID, including in Incognito.
+  If the worker stops, these IDs can remain until Chrome restarts.
 - **alarms** wakes the worker to discard expired recovery data. Chrome can delay
   deletion while asleep. The five-minute limit applies even if the alarm is late.
   Choosing to reopen a page makes a normal request to its website.

@@ -14,7 +14,7 @@
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.tools.json",
     "lint": "eslint .",
     "test": "node --test tests/unit/*.test.ts tests/integration/*.test.ts",
-    "test:browser": "npm run dist && node --test tests/browser/*.test.ts",
+    "test:browser": "npm run dist && node --test --test-concurrency=2 tests/browser/*.test.ts",
     "test:native": "npm run dist && node scripts/native-check.ts",
     "capture:ui": "npm run dist && node scripts/capture-interface.ts",
     "test:package": "npm run dist && node --test tests/package/*.test.ts",

@@ -5,6 +5,7 @@ export interface Tab {
   readonly active: boolean;
   readonly pinned: boolean;
   readonly url?: string;
+  readonly navigating?: boolean;
   readonly incognito?: boolean;
   readonly groupId?: number;
   readonly lastActivated?: number;
@@ -24,6 +25,10 @@ export interface ClickedTab {
 }
 
 export interface TabBrowser {
-  query(query: { windowId: number } | { currentWindow: true }): Promise<readonly unknown[]>;
+  query(query: { windowId: number }): Promise<readonly unknown[]>;
+  get(id: number): Promise<unknown>;
   remove(id: number): Promise<void>;
+  confirm?(id: number, removal: Promise<void>, watchMs: number): Promise<void>;
+  reserved?(ids: readonly number[]): Promise<Set<number>>;
+  protect?(id: number, removal: Promise<void>): Promise<void>;
 }

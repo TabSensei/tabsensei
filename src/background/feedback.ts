@@ -1,6 +1,7 @@
 import type { ExecutionResult } from './execute-command.ts';
 
 export function feedback(result: ExecutionResult): [string, string] {
+  if (result.status === 'completed' && result.skipped) return ['!', 'Some tabs changed. Check remaining tabs.'];
   switch (result.status) {
     case 'completed': return ['−' + result.removed, 'Closed ' + result.removed + (result.removed === 1 ? ' tab' : ' tabs')];
     case 'noop': return ['0', 'No matching tabs to close'];

@@ -71,21 +71,79 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
   async function current() {
     const batch = await api.read();
     if (batch === undefined) return;
-    if (valid(batch) && batch.expiresAt > now()) return batch;
+    if (valid(batch)) {
+      const remaining = batch.expiresAt - now();
+      // A backward clock jump must not turn five minutes into hours.
+      if (remaining > 0 && remaining <= RECOVERY_MS) return batch;
+    }
     await api.remove();
   }
 
-  function record(windowId: number, closed: readonly Tab[]) {
+  // Keep only eligible outstanding addresses in worker memory. A promise
+  // that never settles holds a token, not the snapshot or a page address.
+  let waiting: { windowId: number; expiresAt: number; pages: Map<symbol, Page>; started: boolean } | undefined;
+  let expiry: ReturnType<typeof setTimeout> | undefined;
+  function forgetWaiting() {
+    clearTimeout(expiry);
+    waiting = undefined;
+  }
+
+  async function save(batch: Batch) {
+    await api.schedule(batch.expiresAt);
+    await api.write(batch);
+    return offer(batch);
+  }
+
+  function settle(token: symbol, closed: boolean) {
     return serial(async () => {
-      if (!closed.length || closed.some(tab => tab.windowId !== windowId || tab.incognito !== false)) return;
+      const group = waiting;
+      const page = group?.pages.get(token);
+      if (!page || !group) return;
+      group.pages.delete(token);
+      if (!group.pages.size) forgetWaiting();
+      const { windowId, expiresAt } = group;
+      if (!closed || now() >= expiresAt || !await api.normalWindow(windowId)) return;
+      const previous = await current();
+      if (group.started && (previous?.windowId !== windowId || previous.expiresAt !== expiresAt)) return;
+      // A late result alone cannot displace a previous recoverable cleanup.
+      if (!group.started && previous) return;
+      const remaining = expiresAt - now();
+      if (remaining <= 0 || remaining > RECOVERY_MS) return;
+      const pages = [...(previous?.pages ?? []), page].sort((a, b) => a.index - b.index);
+      await save({ windowId, expiresAt, pages });
+      group.started = true;
+    });
+  }
+
+  function watch(token: symbol, removal: Promise<void>) {
+    void removal.then(() => settle(token, true), () => settle(token, false)).catch(() => {});
+  }
+
+  function record(windowId: number, closed: readonly Tab[],
+    late: readonly { tab: Tab; removal: Promise<void> }[] = []) {
+    return serial(async () => {
+      const regular = (tab: Tab) => tab.windowId === windowId && tab.incognito === false;
+      if (!closed.every(regular) || !late.every(item => regular(item.tab)) || (!closed.length && !late.length)) return;
+      forgetWaiting();
+      if (closed.length) await api.remove();
       const pages = closed.flatMap(({ index, url }) => eligible(url) ? [{ index, url }] : []);
-      await api.remove();
-      if (!pages.length || !await api.normalWindow(windowId)) return;
-      const batch = { windowId, expiresAt: now() + RECOVERY_MS, pages };
-      // Never retain URLs without a scheduled wake-up to discard them.
-      await api.schedule(batch.expiresAt);
-      await api.write(batch);
-      return offer(batch);
+      const outstanding = new Map<symbol, Page>();
+      for (const { tab, removal } of late) {
+        if (!eligible(tab.url)) continue;
+        const token = Symbol();
+        outstanding.set(token, { index: tab.index, url: tab.url });
+        watch(token, removal);
+      }
+      if ((!pages.length && !outstanding.size) || !await api.normalWindow(windowId)) return;
+      const expiresAt = now() + RECOVERY_MS;
+      const result = pages.length ? await save({ windowId, expiresAt, pages }) : undefined;
+      if (outstanding.size) {
+        waiting = { windowId, expiresAt, pages: outstanding, started: !!result };
+        expiry = setTimeout(forgetWaiting, Math.min(RECOVERY_MS, Math.max(0, expiresAt - now())));
+        // Node test runners should be able to exit with an unanswered prompt.
+        (expiry as { unref?: () => void }).unref?.();
+      }
+      return result;
     });
   }
 
@@ -102,6 +160,9 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       if (!batch || batch.windowId !== request.windowId || batch.expiresAt !== request.expiresAt ||
           batch.pages.length !== request.count) return { status: 'expired' };
 
+      // Accept the whole request before expiry. Never truncate an accepted
+      // restore or let a late confirmation recreate a claimed batch.
+      if (waiting?.started) forgetWaiting();
       // Claim before creating tabs. If the worker dies midway, replaying the
       // same request cannot open duplicates. Only explicit failures may retry.
       await api.remove();
@@ -110,7 +171,6 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       const failed: Page[] = [];
       let reopened = 0;
       for (const page of batch.pages) {
-        if (now() >= batch.expiresAt) return { status: 'expired', reopened };
         try {
           await api.open(batch.windowId, page);
           reopened++;
@@ -129,7 +189,14 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
   function discard(closedWindowId?: number) {
     return serial(async () => {
       const batch = await current();
-      if (batch && batch.windowId === closedWindowId) await api.remove();
+      if (waiting && (waiting.windowId === closedWindowId || waiting.expiresAt <= now())) forgetWaiting();
+      if (!batch) return;
+      if (batch.windowId === closedWindowId) await api.remove();
+      else if (closedWindowId === undefined) {
+        // An early wake or clock adjustment must not orphan session data.
+        try { await api.schedule(batch.expiresAt); }
+        catch { await api.remove(); }
+      }
     });
   }
   return { record, inspect, reopen, discard };

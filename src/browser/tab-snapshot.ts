@@ -8,6 +8,18 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+// Keep only a flag. A pending destination is never used for matching or recovery.
+function navigating(item: Record<string, unknown>) {
+  return !!item['pendingUrl'] || item['url'] === '' || item['status'] === 'loading';
+}
+
+export function stillSafe(item: unknown, expected: Tab): boolean {
+  return record(item) && item['id'] === expected.id && item['windowId'] === expected.windowId &&
+    item['pinned'] === false && item['active'] === expected.active && !navigating(item) &&
+    item['url'] === expected.url && item['groupId'] === expected.groupId &&
+    item['incognito'] === expected.incognito;
+}
+
 // Reject ambiguity rather than silently losing a tab that could affect safety.
 export function validateSnapshot(raw: readonly unknown[], windowId?: number): Snapshot | undefined {
   const expectedWindow = windowId ?? (record(raw[0]) ? raw[0]['windowId'] : undefined);
@@ -28,6 +40,7 @@ export function validateSnapshot(raw: readonly unknown[], windowId?: number): Sn
     ids.add(id);
     indices.add(index);
     tabs.push(Object.freeze({ id, windowId: expectedWindow, index, active, pinned,
+      ...(navigating(item) ? { navigating: true } : {}),
       ...(typeof item['incognito'] === 'boolean' ? { incognito: item['incognito'] } : {}),
       ...(typeof item['url'] === 'string' ? { url: item['url'] } : {}),
       ...(typeof item['groupId'] === 'number' && Number.isSafeInteger(item['groupId']) && item['groupId'] >= -1

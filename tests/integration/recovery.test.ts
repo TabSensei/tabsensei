@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRecovery, RECOVERY_MS, type RecoveryApi } from '../../src/background/recovery.ts';
 import { createCommandExecutor } from '../../src/background/execute-command.ts';
-import { tab } from '../fixtures.ts';
+import { tab, lookup, deferred } from '../fixtures.ts';
 
 function fixture() {
   const state = { now: 100, window: true, data: undefined as unknown, alarm: 0 };
@@ -26,14 +26,14 @@ test('partial cleanup retains only confirmed web pages in strip order and no ext
   const { state, recovery, now } = fixture();
   const tabs = [web(0), web(1), web(2), web(3), web(4)];
   const run = createCommandExecutor({
-    async query() { return tabs; },
+    get: lookup(tabs), async query() { return tabs; },
     async remove(id) {
       if (id === 3) throw new Error('failed');
       if (id === 4) return new Promise<void>(() => {});
       if (id === 2) await new Promise(resolve => setImmediate(resolve));
     },
   }, now, 40, recovery);
-  const result = await run('tabs-right');
+  const result = await run('tabs-right', { id: 1, windowId: 7 });
   assert.equal(result.status, 'unresolved');
   assert.equal(result.failed, 1);
   assert.equal(result.pending, 1);
@@ -98,14 +98,14 @@ test('does not replay successful entries on a partial retry or extend the origin
 
 test('reopen and cleanup share a lock, reject double clicks and never restore a closed window elsewhere', async () => {
   const { recovery, state, opened, now } = fixture();
-  const run = createCommandExecutor({ async query() { return [web(0), web(1)]; }, async remove() {} }, now, 5000, recovery);
-  const batch = (await run('tabs-right')).recovery!;
+  const run = createCommandExecutor({ get: lookup([web(0), web(1)]), async query() { return [web(0), web(1)]; }, async remove() {} }, now, 5000, recovery);
+  const batch = (await run('tabs-right', { id: 1, windowId: 7 })).recovery!;
   const restore = run.reopen(batch);
   assert.equal((await run.reopen(batch)).status, 'busy');
-  assert.equal((await run('tabs-right')).status, 'busy');
+  assert.equal((await run('tabs-right', { id: 1, windowId: 7 })).status, 'busy');
   assert.equal((await restore).reopened, 1);
   assert.equal((await run.reopen(batch)).status, 'expired');
-  const next = (await run('tabs-right')).recovery!;
+  const next = (await run('tabs-right', { id: 1, windowId: 7 })).recovery!;
   state.window = false;
   assert.equal((await run.reopen(next)).status, 'closed');
   assert.equal(state.data, undefined);
@@ -116,8 +116,8 @@ test('failures in storage or alarm scheduling leave cleanup counts intact and ne
   for (const method of ['schedule', 'write'] as const) {
     const { api, recovery, now, state } = fixture();
     api[method] = async () => { throw new Error('unavailable'); };
-    const run = createCommandExecutor({ async query() { return [web(0), web(1)]; }, async remove() {} }, now, 5000, recovery);
-    assert.deepEqual(await run('tabs-right'), { status: 'completed', selected: 1, removed: 1, failed: 0 });
+    const run = createCommandExecutor({ get: lookup([web(0), web(1)]), async query() { return [web(0), web(1)]; }, async remove() {} }, now, 5000, recovery);
+    assert.deepEqual(await run('tabs-right', { id: 1, windowId: 7 }), { status: 'completed', selected: 1, removed: 1, failed: 0 });
     assert.equal(state.data, undefined);
   }
 });
@@ -131,4 +131,70 @@ test('closing the source window or encountering malformed stored data clears the
   assert.equal((await recovery.reopen(batch)).status, 'expired');
   assert.equal(state.data, undefined);
   assert.deepEqual(opened, []);
+});
+
+test('an early alarm reschedules deletion or removes the data if scheduling fails', async () => {
+  const { state, recovery, api } = fixture();
+  const batch = (await recovery.record(7, [web(1)]))!;
+  state.now = batch.expiresAt - 1;
+  state.alarm = 0;
+  await recovery.discard();
+  assert.equal(state.alarm, batch.expiresAt);
+  assert.deepEqual(await recovery.inspect(7), batch);
+  api.schedule = async () => { throw new Error('failed'); };
+  await recovery.discard();
+  assert.equal(state.data, undefined);
+});
+
+test('a backward clock jump that extends recovery past five minutes deletes the batch', async () => {
+  const { recovery, state } = fixture();
+  await recovery.record(7, [web(1)]);
+  state.now -= 60 * 60 * 1000;
+  await recovery.discard();
+  assert.equal(state.data, undefined);
+});
+
+test('a restore accepted before the deadline finishes even after the deadline', async () => {
+  const { state, recovery, api, opened } = fixture();
+  const batch = (await recovery.record(7, [web(1), web(2), web(3)]))!;
+  state.now = batch.expiresAt - 1;
+  const open = api.open;
+  api.open = async (id, page) => { await open(id, page); state.now++; };
+  assert.deepEqual(await recovery.reopen(batch), { status: 'finished', reopened: 3 });
+  assert.deepEqual(opened, [1, 2, 3]);
+  assert.equal((await recovery.reopen(batch)).status, 'expired');
+});
+
+test('a late-only confirmation cannot overwrite an earlier recoverable batch', async () => {
+  const { recovery, state, opened } = fixture();
+  const original = (await recovery.record(7, [web(1), web(2)]))!;
+  state.now++;
+  const late = deferred<void>();
+  await recovery.record(7, [], [{ tab: web(3), removal: late.promise }]);
+  late.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await recovery.inspect(7), original);
+  await recovery.reopen(original);
+  assert.deepEqual(opened, [1, 2]);
+});
+
+test('late confirmations preserve order and deadline, never resurrect or replace another batch', async () => {
+  for (const change of ['append', 'replaced', 'claimed', 'expired', 'closed', 'dismissed']) {
+    const { state, recovery, opened } = fixture();
+    const late = deferred<void>();
+    const batch = (await recovery.record(7, [web(2)], [{ tab: web(1), removal: late.promise }]))!;
+    state.now += 10;
+    if (change === 'replaced') await recovery.record(7, [web(3)]);
+    if (change === 'claimed') await recovery.reopen(batch);
+    if (change === 'closed') await recovery.discard(7);
+    if (change === 'expired') state.now = batch.expiresAt;
+    if (change === 'dismissed') late.reject(new Error('rejected'));
+    else late.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    const offer = await recovery.inspect(7);
+    if (change === 'append') assert.deepEqual(offer, { ...batch, count: 2 });
+    if (offer) await recovery.reopen(offer);
+    assert.deepEqual(opened, change === 'append' ? [1, 2] : change === 'replaced' ? [3] :
+      change === 'claimed' || change === 'dismissed' ? [2] : [], change);
+  }
 });

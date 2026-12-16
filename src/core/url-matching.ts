@@ -18,7 +18,10 @@ export function urlKeys(raw: unknown): UrlKeys | undefined {
   const suffix = parse(hostname, { allowPrivateDomains: true });
   const registered = (suffix.isIcann || suffix.isPrivate) && suffix.publicSuffix !== 'home.arpa'
     ? suffix.domain : null;
-  const host = hostname.replace(/^www\./, '') + (url.port ? `:${url.port}` : '');
+  // www can itself be a tenant (www.github.io) or a local hostname.
+  const bare = registered && suffix.subdomain && hostname.startsWith('www.')
+    ? hostname.slice(4) : hostname;
+  const host = bare + (url.port ? `:${url.port}` : '');
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/$/, '') : url.pathname;
   // URL.hash alone cannot distinguish a trailing '#' from no fragment.
   const fragment = url.href.includes('#') ? url.hash : null;

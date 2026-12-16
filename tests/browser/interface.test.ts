@@ -92,16 +92,31 @@ for (const directory of ['dist', 'release/extracted']) {
       await page.getByRole('button', { name: 'Home' }).click();
       await page.getByRole('link', { name: 'Help' }).click();
       await page.waitForURL(`chrome-extension://${id}/ui/popup-help.html`);
+      assert.ok(await page.locator('.back').evaluate((el, offset) => {
+        window.scrollTo(0, offset);
+        const rect = el.getBoundingClientRect();
+        const clear = el.contains(document.elementFromPoint(rect.left + 20, rect.top + rect.height / 2));
+        window.scrollTo(0, 0);
+        return clear;
+      }, 35));
       const terms = (await page.locator('dt').allTextContents()).flatMap(term => term.split(/ → | \/ /));
       assert.ok(terms.includes(INACTIVITY_MENU_LABEL));
       assert.deepEqual(terms.filter(term => term !== INACTIVITY_MENU_LABEL), names);
       assert.deepEqual(await page.locator('option').allTextContents(), [names[1], names[0], names[2], names[4]]);
       await page.locator('select').selectOption('duplicates');
+      assert.match(await page.locator('#strip').textContent() ?? '', /Tab 1, pinned Notes/);
       assert.deepEqual(await page.locator('#strip strong').allTextContents(), ['Keep','Keep','Keep','Close']);
       await page.locator('select').selectOption('left');
       assert.deepEqual(await page.locator('#strip strong').allTextContents(), ['Keep','Close','Keep','Keep']);
       await page.getByRole('link', { name: 'Privacy' }).click();
       await page.waitForURL(`chrome-extension://${id}/ui/popup-privacy.html`);
+      assert.ok(await page.locator('.back').evaluate((el, offset) => {
+        window.scrollTo(0, offset);
+        const rect = el.getBoundingClientRect();
+        const clear = el.contains(document.elementFromPoint(rect.left + 20, rect.top + rect.height / 2));
+        window.scrollTo(0, 0);
+        return clear;
+      }, 50));
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       await page.keyboard.press('Tab');
       await page.keyboard.press('Enter');

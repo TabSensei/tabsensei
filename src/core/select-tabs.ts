@@ -39,7 +39,7 @@ export function selectTabs(snapshot: Snapshot, clickedId: number, command: Comma
       const closed: number[] = [];
       for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
         const key = urlKeys(tab.url)?.page;
-        if (tab.pinned || key === undefined) continue;
+        if (tab.navigating || tab.pinned || key === undefined) continue;
         const survivor = survivors.get(key);
         if (!survivor) survivors.set(key, tab);
         else if (tab.active) { closed.push(survivor.id); survivors.set(key, tab); }
@@ -56,7 +56,7 @@ export function selectTabs(snapshot: Snapshot, clickedId: number, command: Comma
     }
   }
   function matching(field: 'host' | 'domain' | 'page'): readonly number[] {
-    const keys = urlKeys(clicked?.url);
+    const keys = clicked?.navigating ? undefined : urlKeys(clicked?.url);
     if (!keys) return Object.freeze([]);
     return ids(tab => tab.id !== clickedId && urlKeys(tab.url)?.[field] === keys[field]);
   }

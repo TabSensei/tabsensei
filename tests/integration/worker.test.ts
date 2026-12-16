@@ -22,6 +22,9 @@ function backend() {
       },
     },
     tabs: {
+      onUpdated: { addListener() {}, removeListener() {} },
+      onDetached: { addListener() {}, removeListener() {} },
+      async get(id: number) { return (await this.query()).find(t => t.id === id); },
       async query() { return [tab(1, 0), { ...tab(2, 1), url: 'https://secret.invalid/private', title: 'PRIVATE TITLE' }]; },
       async remove() { throw new Error('https://secret.invalid/private PRIVATE TITLE'); },
       async create(properties: unknown) { createdTabs.push(properties); },
@@ -38,6 +41,7 @@ function wake(api: ReturnType<typeof backend>) {
       runtime: { ...api.runtime, getManifest: () => ({ action: { default_title: "TabSensei" } }), onMessage: event('confirm'), onInstalled: event('installed'), onStartup: event('startup') },
       contextMenus: { ...api.contextMenus, onClicked: event('click') },
       alarms: { onAlarm: event('alarm') }, windows: { onRemoved: event('removed') },
+      storage: { session: { async get() { return {}; } } },
       tabs: api.tabs, action: { async setTitle(data: unknown) { api.logs.push(data); }, async setBadgeText(data: unknown) { api.logs.push(data); } },
     },
   });

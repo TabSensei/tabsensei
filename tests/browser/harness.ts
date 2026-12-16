@@ -7,6 +7,9 @@ import { MENU_ITEMS } from '../../src/background/menus.ts';
 import { chromium } from 'playwright';
 import type { Worker } from 'playwright';
 
+// Both the service worker and an extension page implement this API.
+type ExtensionTarget = Pick<Worker, 'evaluate'>;
+
 export async function launchExtension(directory: string, headed = false, options: { audio?: boolean; profile?: string } = {}) {
   const server = createServer((request, response) => {
     const title = (request.url ?? '/Fixture').slice(1).replace(/[^a-zA-Z0-9 -]/g, '');
@@ -41,7 +44,7 @@ export async function launchExtension(directory: string, headed = false, options
   }
   const errors: string[] = [];
   context.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 25000 });
   // Verify every expected menu ID exists after asynchronous initialization.
   await eventually(async () => {
     await worker.evaluate(async items => {
@@ -58,17 +61,17 @@ export async function launchExtension(directory: string, headed = false, options
   }
 }
 
-export async function bounded<T>(work: Promise<T>, timeout: number): Promise<T> {
+export async function bounded<T>(work: Promise<T>, timeout: number, operation = 'browser operation'): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([work, new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error('Browser operation timed out')), timeout);
+    timer = setTimeout(() => reject(new Error(`Timed out after ${timeout} ms during ${operation}`)), timeout);
   })]); } finally { if (timer) clearTimeout(timer); }
 }
 
-export async function eventually(check: () => Promise<void>, timeout = 10000) {
+export async function eventually(check: () => Promise<void>, timeout = 10000, operation = 'browser condition') {
   const deadline = Date.now() + timeout;
   for (;;) {
-    try { await bounded(check(), Math.max(1, deadline - Date.now())); return; }
+    try { await bounded(check(), Math.max(1, deadline - Date.now()), operation); return; }
     catch (error) {
       // Keep the last assertion instead of starting a 1 ms check after the deadline.
       if (Date.now() + 100 >= deadline) throw error;
@@ -79,9 +82,9 @@ export async function eventually(check: () => Promise<void>, timeout = 10000) {
 
 // tabs.create resolves before navigation commits. A later commit can reset a
 // badge or make a previewed URL ineligible when the selection is refreshed.
-export async function waitForLoadedTabs(worker: Worker, windowId: number) {
+export async function waitForLoadedTabs(target: ExtensionTarget, windowId: number) {
   await eventually(async () => {
-    const tabs = await worker.evaluate(id => chrome.tabs.query({ windowId: id }), windowId);
+    const tabs = await target.evaluate(id => chrome.tabs.query({ windowId: id }), windowId);
     assert.ok(tabs.length > 0);
     assert.deepEqual(tabs.filter(t => !t.url || t.pendingUrl || t.status !== 'complete').map(t => t.id), [],
       'Waiting for fixture tabs to finish navigating');
@@ -108,20 +111,23 @@ export async function fixture(worker: Worker, base: string) {
   return state;
 }
 
-export async function tabIds(worker: Worker, windowId: number): Promise<number[]> {
-  return worker.evaluate(async windowId => (await chrome.tabs.query({ windowId })).map(tab => tab.id!), windowId);
+export async function tabIds(target: ExtensionTarget, windowId: number): Promise<number[]> {
+  return target.evaluate(async windowId => (await chrome.tabs.query({ windowId })).map(tab => tab.id!), windowId);
 }
 
 // Test-only evaluation of the actual emitted bundle. Capture its listeners outside
 // the distribution; all tab query/removal calls go to the real browser APIs.
-export async function invokeBundle(worker: Worker, directory: string, command: string, clickedId?: number) {
+export async function invokeBundle(target: ExtensionTarget, directory: string, command: string, clickedId?: number) {
   const source = await readFile(`${directory}/background.js`, 'utf8');
-  return worker.evaluate(async ({ source, command, clickedId }) => {
+  return target.evaluate(async ({ source, command, clickedId }) => {
     type Click = (info: { menuItemId: string }, tab?: chrome.tabs.Tab) => void | Promise<void>;
     let click: Click | undefined;
     let queried = false;
     const api = {
       tabs: {
+        onUpdated: chrome.tabs.onUpdated,
+        onDetached: chrome.tabs.onDetached,
+        get: (id: number) => chrome.tabs.get(id),
         query: async (query: chrome.tabs.QueryInfo) => { queried = true; return chrome.tabs.query(query); },
         remove: (id: number) => chrome.tabs.remove(id),
       },
