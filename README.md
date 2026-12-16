@@ -44,8 +44,10 @@ asks about unsaved work, answer the prompt and check the remaining tabs.
 TabSensei stops waiting after five seconds per removal. Chrome may still
 finish the request. After a timeout, other tabs can still be cleaned up.
 Wait five more seconds before explicitly retrying a tab you chose to keep.
-A late confirmation can join the same cleanup while the worker is running,
-until the original deadline. Open the toolbar again to see the updated count.
+During those five seconds a late confirmation can join the same cleanup.
+Chrome can also report a manual close of the unchanged tab in that interval.
+A delayed closure alone never replaces an earlier recovery batch. Open the
+toolbar again to see the updated count.
 
 ## Reopen last cleanup
 

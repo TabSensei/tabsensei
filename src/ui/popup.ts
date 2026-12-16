@@ -85,13 +85,15 @@ function row(label: string, symbol: typeof Globe, run: Screen, detail?: string, 
 }
 
 // Capture the originating row before replacing the screen, including for keyboard users.
-function returnTo(render: Screen): Screen {
+function returnTo(render: () => void | Promise<boolean>): Screen {
   const scroll = main.scrollTop;
   const index = Array.from(content.querySelectorAll('button')).indexOf(document.activeElement as HTMLButtonElement);
   return async () => {
-    await render();
+    if (await render() === false) return;
+    const target = content.querySelectorAll('button')[index];
+    if (!target || target.disabled) return;
     main.scrollTop = scroll;
-    content.querySelectorAll('button')[index]?.focus({ preventScroll: true });
+    target.focus({ preventScroll: true });
   };
 }
 
@@ -207,12 +209,12 @@ async function load(task: CommandId | 'website' | 'age', back: Screen, previous?
   let raw: chrome.tabs.Tab[];
   try { raw = await chrome.tabs.query({ currentWindow: true }); }
   catch { raw = []; }
-  if (!pending.isConnected) return;
+  if (!pending.isConnected) return false;
   const snapshot = validateSnapshot(raw);
   if (!snapshot) {
     message('Couldn’t read this window', 'Nothing closed. Check that the window is still open.',
       () => load(task, back, previous), 'Try again');
-    return;
+    return false;
   }
   const anchor = snapshot.tabs.find(tab => tab.active)!;
   const titles = new Map(raw.map(tab => [tab.id!, tab.title?.trim() || 'Untitled tab']));
@@ -231,19 +233,26 @@ async function load(task: CommandId | 'website' | 'age', back: Screen, previous?
   }
   const ctx = { snapshot, anchor, titles, ambiguous };
   const keys = urlKeys(anchor.url);
-  if (!keys && ['website', 'same-host', 'same-domain', 'duplicates-page'].includes(task)) {
+  const usesAnchorUrl = ['website', 'same-host', 'same-domain', 'duplicates-page'].includes(task);
+  if (usesAnchorUrl && anchor.navigating) {
+    message('This page is still loading', 'Wait for it to finish before comparing web addresses.',
+      () => load(task, back, previous), 'Try again');
+    return false;
+  }
+  if (!keys && usesAnchorUrl) {
     message('This page can’t be matched', 'Choose an HTTP or HTTPS page to compare web addresses.', back);
-    return;
+    return false;
   }
   if (task === 'same-group' && (anchor.groupId === undefined || anchor.groupId < 0)) {
     message('This tab isn’t in a group', 'Choose a tab in a group to review the other tabs in it.', back);
-    return;
+    return false;
   }
   if (task === 'age' || task === 'website') {
     chooser(ctx, task, back);
-    return;
+    return true;
   }
   preview(ctx, review(snapshot, task), back, previous);
+  return true;
 }
 
 function chooser(ctx: Context, task: 'website' | 'age', back: Screen) {
@@ -257,7 +266,7 @@ function chooser(ctx: Context, task: 'website' | 'age', back: Screen) {
       detail, plan.selected.length);
   };
   if (keys && task === 'website') {
-    option('same-host', keys.host + (keys.hostOnly ? '' : ' · ignores www. only on subdomains'));
+    option('same-host', keys.host + (keys.hostOnly ? '' : ' · ignores a leading www. subdomain'));
     const sibling = ctx.snapshot.tabs.filter(t => !t.pinned).map(t => urlKeys(t.url))
       .find(k => k && k.domain === keys.domain && k.host !== keys.host);
     const example = sibling?.host || (keys.host.startsWith('mail.') ? 'docs.' : 'mail.') + keys.domain;

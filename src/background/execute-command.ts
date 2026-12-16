@@ -86,13 +86,17 @@ export async function executeCommand(
   const unresolved = new Set<number>();
   const late = new Map<number, Promise<void>>();
   const confirmed = new Set<number>();
+  // Closing the active tab automatically activates a neighbour. Wait for
+  // the background tabs to finish before closing an opted-in current tab.
+  const queue = selected.filter(id => id !== anchor.id);
   let next = 0;
   let failed = 0;
   let skipped = 0;
   async function removeNext(): Promise<void> {
     while (!late.size) {
-      const id = selected[next++];
+      const id = queue[next];
       if (id === undefined) return;
+      next++;
       if (pending.has(id)) { unresolved.add(id); continue; }
       // A previous removal may have waited on a dialog. Recheck the actual
       // target just before dispatch, without relying on shifting tab indices.
@@ -102,7 +106,7 @@ export async function executeCommand(
         if (live === expired || !stillSafe(live, byId.get(id)!)) { skipped++; continue; }
       } catch { skipped++; continue; }
       try {
-        const removal = browser.remove(id);
+        const removal = browser.remove(id, timeoutMs * 2);
         if (await bounded(removal, timeoutMs) === expired) {
           unresolved.add(id);
           late.set(id, removal);
@@ -111,7 +115,11 @@ export async function executeCommand(
       } catch { failed++; }
     }
   }
-  await Promise.all(Array.from({ length: Math.min(4, selected.length) }, () => removeNext()));
+  await Promise.all(Array.from({ length: Math.min(4, queue.length) }, () => removeNext()));
+  if (selected.includes(anchor.id)) {
+    queue.push(anchor.id);
+    await removeNext();
+  }
   const removed = confirmed.size;
   const batch = (removed || late.size) && recovery
     ? await recovery.record(windowId, snapshot.tabs.filter(t => confirmed.has(t.id)),

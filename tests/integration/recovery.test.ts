@@ -157,6 +157,19 @@ test('a restore accepted before the deadline finishes even after the deadline', 
   assert.equal((await recovery.reopen(batch)).status, 'expired');
 });
 
+test('a late-only confirmation cannot overwrite an earlier recoverable batch', async () => {
+  const { recovery, state, opened } = fixture();
+  const original = (await recovery.record(7, [web(1), web(2)]))!;
+  state.now++;
+  const late = deferred<void>();
+  await recovery.record(7, [], [{ tab: web(3), removal: late.promise }]);
+  late.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(await recovery.inspect(7), original);
+  await recovery.reopen(original);
+  assert.deepEqual(opened, [1, 2]);
+});
+
 test('late confirmations preserve order and deadline, never resurrect or replace another batch', async () => {
   for (const change of ['append', 'replaced', 'claimed', 'expired', 'closed', 'dismissed']) {
     const { state, recovery, opened } = fixture();

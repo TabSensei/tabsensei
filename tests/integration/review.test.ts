@@ -155,15 +155,18 @@ test('recheck each queued tab and keep newly pinned, moved, active, regrouped or
 });
 
 test('a stalled final tab lookup cannot dispatch a late removal', async () => {
-  const gate = deferred<unknown>();
-  const closed: number[] = [];
-  const run = createCommandExecutor({
-    async query() { return [tab(1, 0), tab(2, 1)]; },
-    get() { return gate.promise; },
-    async remove(id) { closed.push(id); },
-  }, Date.now, 20);
-  assert.equal((await run('tabs-right', anchor)).skipped, 1);
-  gate.resolve(tab(2, 1));
-  await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(closed, []);
+  for (const outcome of ['resolve', 'reject']) {
+    const gate = deferred<unknown>();
+    const closed: number[] = [];
+    const run = createCommandExecutor({
+      async query() { return [tab(1, 0), tab(2, 1)]; },
+      get() { return gate.promise; },
+      async remove(id) { closed.push(id); },
+    }, Date.now, 20);
+    assert.equal((await run('tabs-right', anchor)).skipped, 1);
+    if (outcome === 'resolve') gate.resolve(tab(2, 1));
+    else gate.reject(new Error('Tab disappeared'));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(closed, []);
+  }
 });

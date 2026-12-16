@@ -1,6 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { eventually, fixture, launchExtension, tabIds, waitForLoadedTabs } from './harness.ts';
+import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
+import { review } from '../../src/core/review.ts';
+
+test('including the current tab closes it last, without promoting a queued tab', async () => {
+  const b = await launchExtension('release/extracted');
+  try {
+    const host = b.context.pages()[0]!;
+    await host.goto(new URL('ui/popup.html', b.worker.url()).href);
+    const windowId = await b.worker.evaluate(async base => {
+      const [host] = await chrome.tabs.query({ active: true, currentWindow: true });
+      await chrome.tabs.update(host!.id!, { pinned: true });
+      for (let i = 0; i < 6; i++) await chrome.tabs.create({ url: base + '/' + i, active: i === 0 });
+      return host!.windowId;
+    }, b.base);
+    await waitForLoadedTabs(b.worker, windowId);
+    const tabs = await b.worker.evaluate(id => chrome.tabs.query({ windowId: id }), windowId);
+    const plan = review(validateSnapshot(tabs)!, 'ungrouped');
+    assert.equal(plan.selected.length, 6);
+    const result = await host.evaluate(plan => chrome.runtime.sendMessage({ ...plan, includeActive: true }), plan);
+    assert.equal(result.removed, 6);
+    assert.deepEqual(await tabIds(b.worker, windowId), [tabs[0]!.id]);
+  } finally { await b.close(); }
+});
 
 test('real action popup rechecks changes and closes only the checked subset', { timeout: 30000 }, async () => {
   const browser = await launchExtension('release/extracted');
@@ -232,5 +255,13 @@ test('website preview explains subdomains and Back refreshes the count and keybo
     await click('Back');
     await eventually(async () => assert.match(await popup.evaluate(win => win.document.activeElement?.textContent ?? ''),
       /Domain and Subdomains.*1 tab/));
+    await click('Domain and Subdomains');
+    await popup.evaluate(win => {
+      win.chrome.tabs.query = (async () => []) as typeof chrome.tabs.query;
+    });
+    await click('Back');
+    await eventually(async () => assert.deepEqual(await popup.evaluate(win =>
+      [win.document.activeElement?.tagName, win.document.querySelector('h1')?.textContent]),
+      ['H1', 'Couldn’t read this window']));
   } finally { await b.close(); }
 });

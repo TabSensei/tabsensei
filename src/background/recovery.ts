@@ -99,9 +99,10 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       if (!group.pages.size) forgetWaiting();
       const { windowId, expiresAt } = group;
       if (!closed || now() >= expiresAt || !await api.normalWindow(windowId)) return;
-      const previous = group.started ? await current() : undefined;
+      const previous = await current();
       if (group.started && (previous?.windowId !== windowId || previous.expiresAt !== expiresAt)) return;
-      if (!group.started) await api.remove();
+      // A late result alone cannot displace a previous recoverable cleanup.
+      if (!group.started && previous) return;
       if (now() >= expiresAt) return;
       const pages = [...(previous?.pages ?? []), page].sort((a, b) => a.index - b.index);
       await save({ windowId, expiresAt, pages });

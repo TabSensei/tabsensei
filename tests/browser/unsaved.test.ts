@@ -4,7 +4,7 @@ import { validateSnapshot } from '../../src/browser/tab-snapshot.ts';
 import { review, type Confirmation } from '../../src/core/review.ts';
 import { bounded, eventually, launchExtension } from './harness.ts';
 
-for (const answer of ['stay', 'leave', 'unanswered', 'late leave']) {
+for (const answer of ['stay', 'leave', 'unanswered', 'late leave', 'stay and navigate']) {
   test('unsaved page prompt: ' + answer + ' releases the worker for another cleanup', { timeout: 45000 }, async () => {
     const browser = await launchExtension('release/extracted');
     try {
@@ -36,7 +36,7 @@ for (const answer of ['stay', 'leave', 'unanswered', 'late leave']) {
       const prompt = await dialog;
       assert.equal(prompt.type(), 'beforeunload');
       if (answer === 'leave') await prompt.accept();
-      else if (answer === 'stay') await prompt.dismiss();
+      else if (answer.startsWith('stay')) await prompt.dismiss();
       const result = await waiting;
       if (answer !== 'leave') {
         if (answer === 'unanswered') await prompt.dismiss();
@@ -58,6 +58,17 @@ for (const answer of ['stay', 'leave', 'unanswered', 'late leave']) {
       }
       const saved = await worker.evaluate(() => chrome.storage.session.get('lastCleanup'));
       assert.equal(!!saved['lastCleanup'], answer === 'leave');
+      if (answer === 'stay and navigate') {
+        await draft.evaluate(() => { window.onbeforeunload = null; });
+        await draft.goto(base + '/Different');
+        await draft.close();
+        // Observe Chrome settling the old request on manual closure. Drain
+        // the recovery queue before checking that no stale page was stored.
+        const windowId = initial.windowId;
+        assert.equal(await anchor.evaluate(windowId => chrome.runtime.sendMessage({ type: 'inspect', windowId }), windowId), null);
+        assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get('lastCleanup')), {});
+        return;
+      }
       const id = await worker.evaluate(async () => (await chrome.tabs.create({ active: false, url: 'about:blank' })).id!);
       // tabs.create can return with an empty URL. A navigation between preview
       // and confirmation would correctly invalidate the window revision.
