@@ -1,7 +1,8 @@
 import {
   ArrowLeft, ChevronRight, CircleHelp, Clock, FileText, Globe,
-  LayoutGrid, LockKeyhole,
+  LayoutGrid, LockKeyhole, RotateCcw,
 } from 'lucide';
+import type { Offer, ReopenResult } from '../background/recovery.ts';
 import type { ExecutionResult } from '../background/execute-command.ts';
 import { validateSnapshot } from '../browser/tab-snapshot.ts';
 import { COMMAND_GROUPS, SHORTCUTS, INACTIVITY_AGES, INACTIVITY_MENU_LABEL, type CommandId } from '../core/commands.ts';
@@ -33,6 +34,14 @@ function button(label: string, run: Screen, style: string) {
   return b;
 }
 
+let privateWindow = chrome.extension.inIncognitoContext;
+let recoveryTimer: ReturnType<typeof setTimeout> | undefined;
+function shortcutFooter() {
+  footer.className = '';
+  if (privateWindow) footer.textContent = 'Closed Incognito tabs can’t be reopened.';
+  else footer.replaceChildren(element('span', 'Reopen last closed tab'), shortcut());
+}
+
 function screen(title: string, intro: string, back?: Screen, backLabel = 'Back') {
   const brand = element('div', 'TabSensei', 'brand');
   const logo = element('img');
@@ -56,9 +65,8 @@ function screen(title: string, intro: string, back?: Screen, backLabel = 'Back')
   content.replaceChildren();
   content.className = '';
   warning.hidden = true;
-  footer.className = '';
-  if (chrome.extension.inIncognitoContext) footer.textContent = 'Closed Incognito tabs can’t be reopened.';
-  else footer.replaceChildren(element('span', 'Reopen last closed tab'), shortcut());
+  clearTimeout(recoveryTimer);
+  shortcutFooter();
   main.scrollTop = 0;
   heading.focus({ preventScroll: true });
 }
@@ -92,7 +100,10 @@ function command(id: CommandId, back: Screen) {
 }
 
 function home() {
-  screen('Which tabs should close?', 'Review first. Pinned tabs stay open.');
+  screen('Which tabs should close?', 'Uncheck tabs to keep them. Pinned tabs stay open.');
+  description.append(element('small', 'Right-click → Tab Cleanup closes tabs immediately.'));
+  const launcher = description.lastChild!;
+  void checkRecovery(launcher);
   for (const { title, items } of SHORTCUTS) {
     content.append(element('h2', title));
     for (const item of items) {
@@ -103,6 +114,66 @@ function home() {
   }
   content.append(element('hr'));
   row('All commands', LayoutGrid, () => all(returnTo(home)));
+}
+
+async function checkRecovery(launcher: ChildNode) {
+  try {
+    const win = await chrome.windows.getCurrent();
+    if (win.incognito) {
+      privateWindow = true;
+      if (launcher.isConnected) shortcutFooter();
+      return;
+    }
+    if (privateWindow || win.incognito !== false || win.id === undefined) return;
+    const batch: Offer | null = await chrome.runtime.sendMessage({ type: 'inspect', windowId: win.id });
+    if (launcher.isConnected && batch) offerRecovery(batch);
+  } catch { /* The regular cleanup commands and Chrome shortcut remain available. */ }
+}
+
+function offerRecovery(batch: Offer, retry = false) {
+  const action = button(retry ? 'Retry remaining tabs' : 'Reopen last cleanup', async () => {
+    clearTimeout(recoveryTimer);
+    action.disabled = true;
+    screen('Reopening ' + count(batch.count) + '…', 'Opening pages in the background.');
+    header.replaceChildren();
+    footer.replaceChildren();
+    let result: ReopenResult;
+    try {
+      result = await chrome.runtime.sendMessage({ type: 'reopen', ...batch });
+      if (!result) throw new Error('No reply');
+    } catch { result = { status: 'unavailable' }; }
+    if (result.status === 'busy') {
+      message('Cleanup in progress', 'Wait for it to finish and check the latest cleanup.', home, 'Back to commands');
+      return;
+    }
+    const detail = result.status === 'expired' ? 'This cleanup expired or was replaced. Check the latest cleanup in this window.'
+      : result.status === 'closed' ? 'The original window is unavailable. Pages won’t open in another window.'
+      : result.status === 'unavailable' ? 'Check which pages opened before trying again.'
+      : result.retry ? 'Couldn’t reopen ' + count(result.retry.count) + '. Retry only those pages.'
+      : 'Pages opened in the background. Unsaved edits and page history may be lost.';
+    screen(result.reopened === undefined ? 'Recovery unavailable' : 'Reopened ' + result.reopened + ' of ' + count(batch.count),
+      detail, home, 'Home');
+    if (result.retry) offerRecovery(result.retry, true);
+    content.append(button('Done', () => window.close(), 'primary'));
+  }, 'recover');
+  action.prepend(icon(RotateCcw));
+  const status = element('span');
+  status.id = 'recovery-count';
+  action.setAttribute('aria-describedby', status.id);
+  footer.className = 'recovery';
+  footer.replaceChildren(action, status);
+  function update() {
+    if (!action.isConnected) return;
+    const remaining = batch.expiresAt - Date.now();
+    if (remaining <= 0) {
+      shortcutFooter();
+      return;
+    }
+    const minutes = Math.ceil(remaining / 60000);
+    status.textContent = count(batch.count) + ' · ' + (minutes === 1 ? '<1 min' : minutes + ' min left');
+    recoveryTimer = setTimeout(update, remaining - (minutes - 1) * 60000);
+  }
+  update();
 }
 
 function all(back: Screen) {
@@ -130,6 +201,8 @@ async function load(task: CommandId | 'website' | 'age', back: Screen, previous?
   const pending = element('p', 'Checking this window…');
   pending.setAttribute('role', 'status');
   content.replaceChildren(pending);
+  description.replaceChildren();
+  shortcutFooter();
   main.scrollTop = 0;
   let raw: chrome.tabs.Tab[];
   try { raw = await chrome.tabs.query({ currentWindow: true }); }
@@ -391,14 +464,21 @@ async function confirmSelection(request: Confirmation, groups: CopyGroup[], prev
       row.append(name, element('strong', total + ' closed'));
       content.append(row);
     }
-    content.append(element('p', chrome.extension.inIncognitoContext ? 'Incognito tabs can’t be restored.'
-      : 'Repeat the shortcut below to reopen more tabs, one at a time. Chrome may not restore unsaved changes.', 'note'),
-      button('Done', () => window.close(), 'primary'));
+    content.append(button('Done', () => window.close(), 'primary'));
   } else if (result.stage === 'remove') {
     message('Closed ' + result.removed + ' of ' + count(result.selected),
       'Chrome couldn’t close ' + count(result.failed) + '. Check what’s still open before trying again.', retry, 'Review remaining tabs');
   } else {
     message('Couldn’t complete cleanup', 'Check what’s still open before trying again.', retry, 'Refresh preview');
+  }
+  if (result.removed) {
+    const note = result.recovery
+      ? (result.recovery.count < result.removed ? 'Only ' + result.recovery.count + ' of ' + count(result.removed) + ' can reopen. ' : '') +
+        'Reopening loads saved addresses. Unsaved edits and page history may be lost.'
+      : privateWindow ? 'Incognito tabs can’t be restored.'
+      : 'Batch recovery is unavailable. Repeat the shortcut below to reopen tabs one at a time. Unsaved changes may be lost.';
+    content.insertBefore(element('p', note, 'note'), content.querySelector('.primary'));
+    if (result.recovery) offerRecovery(result.recovery);
   }
 }
 

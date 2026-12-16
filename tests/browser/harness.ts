@@ -127,7 +127,9 @@ export async function invokeBundle(worker: Worker, directory: string, command: s
       },
       contextMenus: { create: (_properties: unknown, callback: () => void) => callback(), update: async () => {}, removeAll: async () => {}, onClicked: { addListener: (listener: Click) => { click = listener; } } },
       runtime: { ...chrome.runtime, getManifest: () => chrome.runtime.getManifest(), onMessage: { addListener() {} }, onInstalled: { addListener() {} }, onStartup: { addListener() {} } },
-      action: chrome.action,
+      action: chrome.action, storage: chrome.storage,
+      alarms: { create: chrome.alarms.create.bind(chrome.alarms), onAlarm: { addListener() {} } },
+      windows: { get: chrome.windows.get.bind(chrome.windows), onRemoved: { addListener() {} } },
     };
     new Function('chrome', source)(api);
     if (!click) throw new Error('Bundle did not register its click listener');

@@ -28,6 +28,7 @@ export function validateSnapshot(raw: readonly unknown[], windowId?: number): Sn
     ids.add(id);
     indices.add(index);
     tabs.push(Object.freeze({ id, windowId: expectedWindow, index, active, pinned,
+      ...(typeof item['incognito'] === 'boolean' ? { incognito: item['incognito'] } : {}),
       ...(typeof item['url'] === 'string' ? { url: item['url'] } : {}),
       ...(typeof item['groupId'] === 'number' && Number.isSafeInteger(item['groupId']) && item['groupId'] >= -1
         ? { groupId: item['groupId'] } : {}),

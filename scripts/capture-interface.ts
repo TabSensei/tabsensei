@@ -1,3 +1,4 @@
+import { releasePath } from './package.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -27,7 +28,7 @@ try {
     captures.push({ ...capture, path, sha256: createHash('sha256').update(bytes).digest('hex') });
   }
   assert.deepEqual(browser.errors, []);
-  const zipHash = createHash('sha256').update(await readFile('release/tabsensei-0.1.0.zip')).digest('hex');
+  const zipHash = createHash('sha256').update(await readFile(await releasePath())).digest('hex');
   await writeFile(`${output}/manifest.json`, JSON.stringify({
     capturedAt: new Date().toISOString(), browser: browser.context.browser()?.version(),
     source: 'Fresh screenshots of the current ZIP-extracted extension; no historical images or compositing.',

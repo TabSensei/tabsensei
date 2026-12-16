@@ -1,3 +1,4 @@
+import { releasePath } from './package.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -50,11 +51,11 @@ for (const item of ledger.files) {
 for (const item of ledger.derivatives) {
   assert.equal(digest(await readFile(item.destination)), item.sha256, item.destination);
 }
-const zip = await readFile('release/tabsensei-0.1.0.zip');
+const zip = await readFile(await releasePath());
 await mkdir('docs/release', { recursive: true });
 await writeFile('docs/release/local-artifacts.json', JSON.stringify({
   preparedAt: new Date().toISOString(), publication: 'local only; not submitted',
-  zip: { path: 'release/tabsensei-0.1.0.zip', bytes: zip.length, sha256: digest(zip) },
+  zip: { path: await releasePath(), bytes: zip.length, sha256: digest(zip) },
   privacy: { path: 'docs/privacy/index.html', sha256: digest(Buffer.from(html)), source: 'src/ui/privacy.html', standalone: true },
   notices, importedArtworkFilesVerified: ledger.files.length, derivedArtworkFilesVerified: ledger.derivatives.length,
 }, null, 2) + '\n');

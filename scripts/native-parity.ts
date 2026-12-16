@@ -1,3 +1,4 @@
+import { releasePath } from './package.ts';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { createInterface } from 'node:readline';
@@ -65,7 +66,7 @@ try {
       assert.deepEqual(await ids(), before);
       results.push({command,method:'Native CUA inspection; observer confirmed Tab Cleanup absent'});
     } else { console.log('Unknown verification command'); continue; }
-    const zip = await readFile('release/tabsensei-0.1.0.zip');
+    const zip = await readFile(await releasePath());
     await writeFile(`${output}/native-parity.json`, JSON.stringify({at:new Date().toISOString(),browser:b.version,zipSha256:createHash('sha256').update(zip).digest('hex'),results},null,2));
     console.log(`PARITY PASS: ${command}`);
   }

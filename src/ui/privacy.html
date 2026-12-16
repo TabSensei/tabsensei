@@ -1,16 +1,20 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TabSensei privacy</title><link rel="icon" href="../icons/icon-32.png"><link rel="stylesheet" href="help.css"></head>
 <body><nav><a class="back" href="help.html">Back to help</a></nav><main><header class="brand"><img src="../icons/icon-128.png" alt="" width="64" height="64"><h1>Privacy</h1></header>
-<p>TabSensei processes tab information on your device when you choose a cleanup command or preview a set of tabs. It never sends your tab information to the developer or anyone else.</p>
+<p>TabSensei processes tab information on your device. It keeps eligible web addresses from your last cleanup in memory for recovery. It never sends your tab data to the developer.</p>
 <h2>What TabSensei reads</h2>
 <p>The <code>contextMenus</code> permission adds the Tab Cleanup menu. When you choose a command or preview matches, the <code>tabs</code> permission lets TabSensei ask Chrome about open tabs in that window.</p>
 <p>TabSensei compares full web addresses (URLs), including query strings and fragments, to find matching pages and duplicates. The toolbar preview uses page titles and, when needed, paths to help you identify tabs. It uses tab and window IDs, tab positions, groups, and active and pinned states to decide which tabs to close or protect.</p>
 <p>For activity and sound commands, TabSensei checks when each tab was last activated, whether Chrome has unloaded it, and whether it is playing sound or muted. It does not read page contents or record audio.</p>
+<h2>Reopen last cleanup</h2>
+<p>For five minutes after a cleanup, you can reopen eligible pages in their original window. The <code>storage</code> permission lets TabSensei keep one batch in Chrome’s in-memory session storage. It includes the original window ID, expiration time, tab positions and full HTTP or HTTPS addresses, including query strings and fragments. These can contain sensitive information. It does not include titles, page contents, addresses with embedded usernames or passwords, or Incognito tabs.</p>
+<p>Only confirmed closures qualify. A new cleanup that closes tabs in a regular window replaces the previous batch. Reopening removes successful entries. Failed entries can be retried until the original deadline. Closing the original window or restarting Chrome clears recovery. The <code>alarms</code> permission wakes the extension to delete expired entries. Chrome can delay deletion, for example while the device sleeps. Recovery is blocked at the deadline even if the alarm is late.</p>
+<p>When you choose to reopen pages, Chrome visits those addresses again. The websites receive normal page requests. Unsaved edits and page history may be lost.</p>
 <h2>Storage and sharing</h2>
-<p>TabSensei keeps tab details in memory during preview and cleanup. A temporary toolbar badge uses a tab ID and a result. If Chrome delays closing a tab, the running extension keeps its ID in memory until the request settles or the worker stops to avoid duplicate requests. It does not save browsing history, sell or share tab data, use analytics or advertising, or make automatic network requests. Local diagnostics report operation status, stages and counts without tab titles or URLs.</p>
-<p>Incognito access is off by default. If you enable it in Chrome, the same rules apply to private windows.</p>
+<p>TabSensei keeps tab details in memory during preview and cleanup. A temporary toolbar badge uses a tab ID and a result. If Chrome delays closing a tab, the running extension keeps its ID in memory until the request settles or the worker stops to avoid duplicate requests. TabSensei does not access Chrome’s browsing history database, sync or sell tab data, use analytics or advertising, or make automatic network requests. Local diagnostics report operation status, stages and counts without tab titles or URLs.</p>
+<p>Incognito access is off by default. If you enable it in Chrome, cleanup works in private windows without recording a recovery batch.</p>
 <p>TabSensei’s use of information received from Chrome APIs complies with the Chrome Web Store User Data Policy, including its Limited Use requirements.</p>
 <h2>Optional support email</h2>
 <p>If you email tabsensei.support@gmail.com, your email provider and Gmail deliver your address and message to TabSensei support. The extension attaches no tab data. Support emails are retained indefinitely for now. Please leave out sensitive information.</p>
-<p>Last updated <time datetime="2026-12-15">15 December 2026</time>.</p>
+<p>Last updated <time datetime="2026-12-16">16 December 2026</time>.</p>
 </main></body></html>

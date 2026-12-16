@@ -1,6 +1,6 @@
 {
   "name": "tabsensei",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Preview tabs from the toolbar or close them immediately from the page context menu. All processing stays on your device.",
   "license": "MIT",
   "private": true,

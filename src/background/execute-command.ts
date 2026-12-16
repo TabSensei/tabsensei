@@ -1,3 +1,4 @@
+import type { Recovery, Offer, ReopenResult } from './recovery.ts';
 import { isImplementedCommand } from '../core/commands.ts';
 import { review } from '../core/review.ts';
 import type { Confirmation } from '../core/review.ts';
@@ -11,6 +12,7 @@ export interface ExecutionResult {
   readonly selected: number;
   readonly removed: number;
   readonly failed: number;
+  readonly recovery?: Offer;
   readonly reason?: 'anchor' | 'eligibility' | 'window';
   readonly pending?: number;
   readonly stillOpen?: number;
@@ -36,7 +38,7 @@ async function bounded<T>(work: Promise<T>, ms: number): Promise<T | typeof expi
 
 export async function executeCommand(
   browser: TabBrowser, commandId: unknown, clicked?: ClickedTab, now: number = Date.now(), confirmation?: Confirmation,
-  pending = new Set<number>(), timeoutMs = 5000,
+  pending = new Set<number>(), timeoutMs = 5000, recovery?: Recovery,
 ): Promise<ExecutionResult> {
   if (!isImplementedCommand(commandId)) return empty('ignored');
   if (clicked !== undefined && (!isBrowserId(clicked?.id) || !isBrowserId(clicked?.windowId))) return empty('noop');
@@ -74,7 +76,7 @@ export async function executeCommand(
   const windowId = snapshot.windowId;
   const unresolved = new Set<number>();
   let next = 0;
-  let removed = 0;
+  const confirmed = new Set<number>();
   let failed = 0;
   async function removeNext(): Promise<void> {
     while (!unresolved.size) {
@@ -85,14 +87,19 @@ export async function executeCommand(
       try {
         const removal = Promise.resolve().then(() => browser.remove(id)).finally(() => pending.delete(id));
         if (await bounded(removal, timeoutMs) === expired) unresolved.add(id);
-        else removed++;
+        else confirmed.add(id);
       } catch { failed++; }
     }
   }
   await Promise.all(Array.from({ length: Math.min(4, selected.length) }, () => removeNext()));
+  const removed = confirmed.size;
+  const batch = removed && recovery
+    ? await recovery.record(windowId, snapshot.tabs.filter(t => confirmed.has(t.id))).catch(() => undefined)
+    : undefined;
+  const available = batch ? { recovery: batch } : {};
   if (unresolved.size) {
     const result = {
-      status: 'unresolved', selected: selected.length, removed, failed,
+      ...available, status: 'unresolved', selected: selected.length, removed, failed,
       pending: unresolved.size, skipped: selected.length - removed - failed - unresolved.size,
     } as const;
     // A missing ID can also mean a move. Count only confirmed removals as closed.
@@ -103,19 +110,28 @@ export async function executeCommand(
     } catch { /* Preserve partial counts if the window disappeared. */ }
     return result;
   }
-  return { status: failed > 0 ? 'failed' : 'completed', selected: selected.length, removed, failed,
+  return { ...available, status: failed > 0 ? 'failed' : 'completed', selected: selected.length, removed, failed,
     ...(failed > 0 ? { stage: 'remove' as const } : {}) };
 }
 
-export function createCommandExecutor(browser: TabBrowser, clock: () => number = Date.now, timeoutMs = 5000) {
+export function createCommandExecutor(browser: TabBrowser, clock: () => number = Date.now, timeoutMs = 5000, recovery?: Recovery) {
   const pending = new Set<number>();
   let running = false;
-  return async (commandId: unknown, clicked?: ClickedTab, confirmation?: Confirmation): Promise<ExecutionResult> => {
+  const execute = async (commandId: unknown, clicked?: ClickedTab, confirmation?: Confirmation): Promise<ExecutionResult> => {
     if (!isImplementedCommand(commandId)) return empty('ignored');
     if (running) return empty('busy');
     running = true; // Acquire before the first await (including the snapshot query).
-    try { return await executeCommand(browser, commandId, clicked, clock(), confirmation, pending, timeoutMs); }
+    try { return await executeCommand(browser, commandId, clicked, clock(), confirmation, pending, timeoutMs, recovery); }
     catch { return empty('failed', 'execution'); }
     finally { running = false; }
   };
+  async function reopen(request: Offer): Promise<ReopenResult> {
+    if (!recovery) return { status: 'unavailable' };
+    if (running) return { status: 'busy' };
+    running = true;
+    try { return await recovery.reopen(request); }
+    catch { return { status: 'unavailable' }; }
+    finally { running = false; }
+  }
+  return Object.assign(execute, { reopen });
 }

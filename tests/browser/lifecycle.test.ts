@@ -56,11 +56,15 @@ for (const directory of ['dist', 'release/extracted']) {
       await session.detach();
       assert.deepEqual(browser.errors, []);
       const extensionId = new URL(worker.url()).host;
+      await worker.evaluate(() => chrome.storage.session.set({ lastCleanup: {
+        windowId: 1, expiresAt: Date.now() + 300000, pages: [{ url: 'https://example.org/', index: 1 }],
+      } }));
       await browser.close(); browser = undefined;
       // A real process restart reuses only this disposable test profile.
       browser = await launchExtension(directory, false, { profile });
       assert.equal(new URL(browser.worker.url()).host, extensionId);
       await verifyMenus(browser.worker);
+      assert.deepEqual(await browser.worker.evaluate(() => chrome.storage.session.get('lastCleanup')), {});
       const initialId = await browser.worker.evaluate(async () => (await chrome.tabs.query({ currentWindow: true }))[0]!.id!);
       const extra = await browser.worker.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank', active: false })).id!);
       await invokeBundle(browser.worker, directory, 'tabs-right', initialId);

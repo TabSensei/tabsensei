@@ -37,6 +37,9 @@ for (const directory of ['dist', 'release/extracted']) {
           assert.match(privacy, /URLs.*query strings and fragments/);
           assert.match(privacy, /Chrome Web Store User Data Policy, including its Limited Use requirements/);
           assert.match(privacy, /retained indefinitely/);
+          assert.match(privacy, /storage permission.*in-memory session storage/);
+          assert.match(privacy, /alarms permission.*delete expired/);
+          assert.match(privacy, /without recording a recovery batch/);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
           await page.keyboard.press('Tab');
           assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Back to help');

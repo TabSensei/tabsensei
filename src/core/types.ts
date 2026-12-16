@@ -5,6 +5,7 @@ export interface Tab {
   readonly active: boolean;
   readonly pinned: boolean;
   readonly url?: string;
+  readonly incognito?: boolean;
   readonly groupId?: number;
   readonly lastActivated?: number;
   readonly discarded?: boolean;

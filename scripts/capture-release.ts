@@ -1,3 +1,4 @@
+import { releasePath } from './package.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -68,7 +69,7 @@ try {
   }
   assert.ok(requests.every(url => url.startsWith(`chrome-extension://${extensionId}/`) || url === privacyURL));
   assert.deepEqual(browser.errors, []);
-  const zip = await readFile('release/tabsensei-0.1.0.zip');
+  const zip = await readFile(await releasePath());
   await writeFile(ledger, JSON.stringify({
     capturedAt:new Date().toISOString(), browser:context.browser()?.version(),
     zipSha256:createHash('sha256').update(zip).digest('hex'),

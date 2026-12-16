@@ -72,15 +72,17 @@ for (const directory of ['dist', 'release/extracted']) {
       assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);
       await configure(false,true);
       const privateWindow = await current().evaluate(async () => (await chrome.windows.getAll()).find(w => w.incognito)!.id!);
-      const state = await current().evaluate(async windowId => {
+      const state = await current().evaluate(async ({ windowId, base }) => {
         const anchor=(await chrome.tabs.query({windowId}))[0]!.id!;
         const pin=await chrome.tabs.create({windowId,pinned:true,url:'about:blank',active:false});
-        const right=await chrome.tabs.create({windowId,url:'about:blank',active:false});
+        const right=await chrome.tabs.create({windowId,url:base + '/Private',active:false});
         return {anchor,pin:pin.id!,right:right.id!};
-      },privateWindow);
+      },{windowId:privateWindow,base:browser.base});
+      await eventually(async () => assert.equal(await current().evaluate(async id => (await chrome.tabs.get(id)).url, state.right), browser.base + '/Private'));
       const normalBefore = await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id));
       await invokeBundle(current(),directory,'tabs-right',state.anchor);
       assert.deepEqual(await tabIds(current(),privateWindow),[state.pin,state.anchor]);
+      assert.deepEqual(await current().evaluate(() => chrome.storage.session.get('lastCleanup')), {});
       assert.deepEqual(await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id)),normalBefore);
       await configure(false,false);
       assert.equal(await current().evaluate(async () => (await chrome.tabs.query({})).some(t => t.incognito)),false);

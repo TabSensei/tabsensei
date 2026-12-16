@@ -37,10 +37,11 @@ function wake(api: ReturnType<typeof backend>) {
     chrome: {
       runtime: { ...api.runtime, getManifest: () => ({ action: { default_title: "TabSensei" } }), onMessage: event('confirm'), onInstalled: event('installed'), onStartup: event('startup') },
       contextMenus: { ...api.contextMenus, onClicked: event('click') },
+      alarms: { onAlarm: event('alarm') }, windows: { onRemoved: event('removed') },
       tabs: api.tabs, action: { async setTitle(data: unknown) { api.logs.push(data); }, async setBadgeText(data: unknown) { api.logs.push(data); } },
     },
   });
-  assert.deepEqual([...listeners.keys()], ['installed', 'startup', 'click', 'confirm']);
+  assert.deepEqual([...listeners.keys()], ['installed', 'startup', 'alarm', 'removed', 'click', 'confirm']);
   return listeners;
 }
 
@@ -77,4 +78,19 @@ test('native feedback distinguishes an empty match, conflict, partial result and
   assert.equal(feedback({ ...base, status: 'busy' })[0], '…');
   assert.equal(feedback({ ...base, status: 'unresolved', selected: 1, pending: 1 })[0], '!');
   assert.deepEqual(feedback({ ...base, status: 'completed', selected: 2, removed: 2 }), ['−2', 'Closed 2 tabs']);
+});
+
+test('worker rejects malformed recovery requests, non-popup senders and cross-window requests', () => {
+  const api = backend();
+  const listener = wake(api).get('confirm')!;
+  const popup = { url: api.runtime.getURL('ui/popup.html'), tab: { windowId: 7, incognito: false } };
+  const reopen = { type: 'reopen', windowId: 7, count: 1, expiresAt: Date.now() + 100 };
+  for (const request of [null, {}, { ...reopen, type: 'restore' }, { ...reopen, windowId: 8 },
+    { ...reopen, count: 0 }, { ...reopen, expiresAt: 'never' }, { type: 'inspect', windowId: -1 }]) {
+    assert.equal(listener(request, popup, assert.fail), false);
+  }
+  assert.equal(listener(reopen, { ...popup, id: 'other' }, assert.fail), false);
+  assert.equal(listener(reopen, { ...popup, url: api.runtime.getURL('ui/help.html') }, assert.fail), false);
+  assert.equal(listener(reopen, { ...popup, tab: { windowId: 7, incognito: true } }, assert.fail), false);
+  assert.deepEqual(api.createdTabs, []);
 });

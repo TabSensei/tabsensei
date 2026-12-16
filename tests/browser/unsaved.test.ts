@@ -48,6 +48,8 @@ for (const answer of ['stay', 'leave', 'unanswered']) {
         assert.equal(result.removed, 1);
         await eventually(async () => assert.ok(draft.isClosed()));
       }
+      const saved = await worker.evaluate(() => chrome.storage.session.get('lastCleanup'));
+      assert.equal(!!saved['lastCleanup'], answer === 'leave');
       const id = await worker.evaluate(async () => (await chrome.tabs.create({ active: false, url: 'about:blank' })).id!);
       // tabs.create can return with an empty URL. A navigation between preview
       // and confirmation would correctly invalidate the window revision.

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
-import { filesUnder, packageExtension } from '../../scripts/package.ts';
+import { filesUnder, packageExtension, releasePath } from '../../scripts/package.ts';
 
 const expected = [
   'LICENSE', 'THIRD_PARTY_NOTICES.md', 'background.js', 'licenses/tldts-core.txt', 'licenses/tldts.txt',
@@ -14,7 +14,7 @@ const expected = [
 ].sort();
 
 test('the ZIP includes the project MIT license and unmodified third-party notices', async () => {
-  const zip = unzipSync(await readFile('release/tabsensei-0.1.0.zip'));
+  const zip = unzipSync(await readFile(await releasePath()));
   const pkg = JSON.parse(await readFile('package.json', 'utf8'));
   assert.equal(pkg.license, 'MIT');
   assert.match(await readFile('LICENSE', 'utf8'), /^MIT License\n/);
@@ -55,7 +55,7 @@ test('toolbar and native menu share the verified Wise Owl at each declared size'
 });
 
 test('ZIP contains exactly runtime resources and notices; extracted bytes match build', async () => {
-  const zip = unzipSync(await readFile('release/tabsensei-0.1.0.zip'));
+  const zip = unzipSync(await readFile(await releasePath()));
   assert.deepEqual(Object.keys(zip).sort(), expected);
   assert.deepEqual(await filesUnder('dist'), expected);
   assert.deepEqual(await filesUnder('release/extracted'), expected);
@@ -66,14 +66,14 @@ test('ZIP contains exactly runtime resources and notices; extracted bytes match 
 });
 
 test('packaging is repeatable for identical build input', async () => {
-  const before = await readFile('release/tabsensei-0.1.0.zip');
+  const before = await readFile(await releasePath());
   await packageExtension();
-  assert.deepEqual(await readFile('release/tabsensei-0.1.0.zip'), before);
+  assert.deepEqual(await readFile(await releasePath()), before);
 });
 
 test('manifest and generated files exclude remote code and development hooks', async () => {
   const manifest = JSON.parse(await readFile('dist/manifest.json', 'utf8')) as Record<string, unknown>;
-  assert.deepEqual(manifest['permissions'], ['tabs', 'contextMenus']);
+  assert.deepEqual(manifest['permissions'], ['tabs', 'contextMenus', 'storage', 'alarms']);
   assert.equal(manifest['manifest_version'], 3);
   assert.equal(manifest['minimum_chrome_version'], '123');
   assert.equal((manifest['action'] as Record<string,unknown>)['default_popup'], 'ui/popup.html');

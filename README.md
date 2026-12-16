@@ -1,7 +1,14 @@
 # <img src="public/icons/icon-128.png" width="44" height="44" alt=""> TabSensei
 
-Preview a set of tabs from the Chrome toolbar or close them immediately
-from the page’s right-click menu. All commands run locally in one window. No account, analytics or background cleanup.
+**Close the tabs you don’t need. Keep the ones you do.**
+
+Have 40 tabs open and need three sources on the right? Choose **Tabs to the Right**
+in the toolbar, uncheck those three sources and confirm the count. To close
+everything eligible on that side immediately, right-click a page and choose
+**Tab Cleanup → Close Tabs to the Right**.
+
+Pinned tabs stay open. All commands run locally in one window. No account,
+analytics or background cleanup.
 
 **Chrome 123+** · **Manifest V3** · [MIT license](LICENSE) · [Contributing](CONTRIBUTING.md)
 
@@ -33,7 +40,21 @@ commands skip the active tab and tabs Chrome reports as audible.
 A right-click result appears briefly on the pinned toolbar icon. If Chrome
 asks about unsaved work, answer the prompt and check the remaining tabs.
 TabSensei stops waiting after five seconds per removal. Chrome may still
-finish the request. Use **⌘ Shift T** on macOS or **Ctrl Shift T** on Windows
+finish the request.
+
+## Reopen last cleanup
+
+Use **Reopen last cleanup** on the result screen or open the toolbar in the
+original window within five minutes, including after a right-click command.
+TabSensei reopens confirmed HTTP and HTTPS pages in the background near their
+original positions. It does not restore tab groups, unsaved forms or page
+history. Failed pages can be retried until the original deadline.
+
+Only the latest regular cleanup that closed tabs is kept. Incognito tabs, URLs
+with embedded credentials, file pages and internal pages are excluded. Closing
+the window or restarting Chrome ends recovery.
+
+For individual tabs use **⌘ Shift T** on macOS or **Ctrl Shift T** on Windows
 and Linux to reopen a tab. Repeat for more tabs. Chrome may lose unsaved
 changes and cannot reopen closed Incognito tabs.
 
@@ -67,8 +88,13 @@ For a guided test in a separate browser profile, see the [local demo](dev/fixtur
 
 - **tabs** lets TabSensei compare open URLs and tab state when you choose a command and show titles during review.
   Chrome may show a browsing history warning. TabSensei never reads the history
-  database, saves your browsing history or sends tab data off your device.
+  database or reports your tab activity to a server.
 - **contextMenus** puts the commands in Chrome's page menu.
+- **storage** keeps one batch of full web addresses (including query strings and
+  fragments), positions, window ID and expiry in Chrome’s in-memory session storage.
+- **alarms** wakes the worker to discard expired recovery data. Chrome can delay
+  deletion while asleep. The five-minute limit applies even if the alarm is late.
+  Choosing to reopen a page makes a normal request to its website.
 
 The extension has no content scripts, host permissions or remote code.
 Incognito access is opt-in. You can inspect the [privacy policy](https://tabsensei.github.io/tabsensei/privacy/),

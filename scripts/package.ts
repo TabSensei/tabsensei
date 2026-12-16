@@ -2,6 +2,11 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { strFromU8, unzipSync, zipSync } from 'fflate';
 
+export async function releasePath(): Promise<string> {
+  const manifest = JSON.parse(await readFile('manifest.json', 'utf8')) as { version: string };
+  return `release/tabsensei-${manifest.version}.zip`;
+}
+
 export async function filesUnder(root: string, prefix = ''): Promise<string[]> {
   const entries = await readdir(join(root, prefix), { withFileTypes: true });
   const paths: string[] = [];

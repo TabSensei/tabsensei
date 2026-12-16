@@ -18,7 +18,7 @@ try {
   await browser.cdp.evaluate(session, `(async () => {
     let click;
     const api = {...chrome, contextMenus:{...chrome.contextMenus,onClicked:{addListener(fn){click=fn}}},
-      runtime:{...chrome.runtime,onMessage:{addListener(){}},onInstalled:{addListener(){}},onStartup:{addListener(){}}},action:{onClicked:{addListener(){}}}};
+      runtime:{...chrome.runtime,onMessage:{addListener(){}},onInstalled:{addListener(){}},onStartup:{addListener(){}}},action:chrome.action};
     (function(chrome){${source}})(api);
     await click({menuItemId:'discarded'},await chrome.tabs.get(${before.anchor}));
   })()`);
