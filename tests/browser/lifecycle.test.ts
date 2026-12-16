@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Worker } from 'playwright';
 import { MENU_ITEMS } from '../../src/background/menus.ts';
-import { launchExtension, eventually, invokeBundle } from './harness.ts';
+import { launchExtension, eventually, invokeBundle, waitForLoadedTabs } from './harness.ts';
 
 async function verifyMenus(worker: Worker) {
   await eventually(() => worker.evaluate(async items => {
@@ -66,9 +66,10 @@ for (const directory of ['dist', 'release/extracted']) {
       await verifyMenus(browser.worker);
       assert.deepEqual(await browser.worker.evaluate(() => chrome.storage.session.get('lastCleanup')), {});
       const initialId = await browser.worker.evaluate(async () => (await chrome.tabs.query({ currentWindow: true }))[0]!.id!);
-      const extra = await browser.worker.evaluate(async () => (await chrome.tabs.create({ url: 'about:blank', active: false })).id!);
+      const extra = await browser.worker.evaluate(() => chrome.tabs.create({ url: 'about:blank', active: false }));
+      await waitForLoadedTabs(browser.worker, extra.windowId);
       await invokeBundle(browser.worker, directory, 'tabs-right', initialId);
-      await eventually(async () => assert.equal(await browser!.worker.evaluate(async id => (await chrome.tabs.query({})).some(tab => tab.id === id), extra), false));
+      await eventually(async () => assert.equal(await browser!.worker.evaluate(async id => (await chrome.tabs.query({})).some(tab => tab.id === id), extra.id!), false));
       assert.deepEqual(browser.errors, []);
       console.log(`Lifecycle verified: ${directory}, Chromium ${browser.context.browser()?.version()}`);
     } finally { await browser?.close(); await rm(profile, { recursive: true, force: true }); }

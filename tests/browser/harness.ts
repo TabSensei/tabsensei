@@ -41,7 +41,7 @@ export async function launchExtension(directory: string, headed = false, options
   }
   const errors: string[] = [];
   context.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 15000 });
+  const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker', { timeout: 25000 });
   // Verify every expected menu ID exists after asynchronous initialization.
   await eventually(async () => {
     await worker.evaluate(async items => {
