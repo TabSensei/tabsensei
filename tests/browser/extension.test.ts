@@ -30,6 +30,9 @@ for (const directory of ['dist', 'release/extracted']) {
       await eventually(async () => assert.deepEqual(await tabIds(worker, state.windowId), [state.pin, state.left]));
       const extensionId = new URL(worker.url()).host;
       const help = await context.newPage();
+      // Going offline affects the entire profile, including outstanding
+      // fixture requests. Leave only the page used for the offline check.
+      await worker.evaluate(ids => chrome.tabs.remove(ids), [state.pin, state.left, ...otherBefore]);
       const requests: string[] = [];
       help.on('request', request => requests.push(request.url()));
       await context.setOffline(true);

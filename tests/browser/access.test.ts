@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { MENU_ITEMS } from '../../src/background/menus.ts';
-import { launchExtension, eventually, bounded, invokeBundle, tabIds } from './harness.ts';
+import { launchExtension, eventually, bounded, invokeBundle, tabIds, waitForLoadedTabs } from './harness.ts';
 
 for (const directory of ['dist', 'release/extracted']) {
   test(`${directory}: file access off/on and incognito opt-in preserve window isolation`, {timeout:60000}, async () => {
@@ -82,6 +82,8 @@ for (const directory of ['dist', 'release/extracted']) {
           const duplicate = await chrome.tabs.create({windowId:win!.id!,url:fileURL,active:false});
           return {windowId:win!.id!,anchor,pin:pin.id!,duplicate:duplicate.id!};
         }, fileURL);
+        // Finish loading while file URLs are still visible to the worker.
+        await waitForLoadedTabs(current(), state.windowId);
         await configure(allowed, false);
         if (!allowed) await assert.rejects(current().evaluate(url => chrome.tabs.create({url}),fileURL), /file access/i);
         await invokeBundle(current(),directory,'duplicates-page',state.anchor);
@@ -101,6 +103,7 @@ for (const directory of ['dist', 'release/extracted']) {
         const right=await chrome.tabs.create({windowId,url:base + '/Private',active:false});
         return {anchor,pin:pin.id!,right:right.id!};
       },{windowId:privateWindow,base:browser.base});
+      await waitForLoadedTabs(current(), privateWindow);
       await eventually(async () => assert.equal(await current().evaluate(async id => (await chrome.tabs.get(id)).url, state.right), browser.base + '/Private'));
       const normalBefore = await current().evaluate(async () => (await chrome.tabs.query({})).filter(t => !t.incognito).map(t => t.id));
       await invokeBundle(current(),directory,'tabs-right',state.anchor);

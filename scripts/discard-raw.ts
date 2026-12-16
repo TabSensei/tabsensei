@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
-import { launchRaw } from '../tests/browser/raw-browser.ts';
+import { launchRaw, poll } from '../tests/browser/raw-browser.ts';
 
 const browser = await launchRaw('release/extracted', { headless: true });
 try {
   const session = await browser.attach(browser.worker.targetId);
   assert.equal(await browser.cdp.evaluate<string>(session, 'chrome.runtime.getManifest().name'), 'TabSensei');
-  const before = await browser.cdp.evaluate<{ anchor: number; discarded: number }>(session, `(async () => {
+  const tabs = await browser.cdp.evaluate<{ anchor: number; original: number }>(session, `(async () => {
     const anchor = await chrome.tabs.create({url:'data:text/html,anchor', active:true});
     const target = await chrome.tabs.create({url:'data:text/html,discard', active:false});
-    const discarded = await chrome.tabs.discard(target.id);
-    return {anchor:anchor.id, original:target.id, discarded:discarded.id};
+    return {anchor:anchor.id, original:target.id};
   })()`);
+  // Discarding before commit leaves a pending URL that cleanup must protect.
+  await poll(async () => {
+    const tab = await browser.cdp.evaluate<chrome.tabs.Tab>(session, `chrome.tabs.get(${tabs.original})`);
+    return tab.status === 'complete' && tab.url === 'data:text/html,discard' && !tab.pendingUrl ? true : undefined;
+  });
+  const discarded = await browser.cdp.evaluate<chrome.tabs.Tab>(session, `chrome.tabs.discard(${tabs.original})`);
+  const before = { ...tabs, discarded: discarded.id };
   const state = await browser.cdp.evaluate<boolean>(session, `(async () => (await chrome.tabs.get(${before.discarded})).discarded)()`);
   assert.equal(state, true);
   const source = await readFile('release/extracted/background.js', 'utf8');
