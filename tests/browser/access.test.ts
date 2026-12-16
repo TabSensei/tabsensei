@@ -15,6 +15,7 @@ for (const directory of ['dist', 'release/extracted']) {
       await writeFile(join(folder, 'fixture.html'), '<!doctype html><title>LOCAL-file-fixture</title><h1>Local TabSensei fixture</h1>');
       const fileURL = pathToFileURL(join(folder, 'fixture.html')).href;
       const id = new URL(browser.worker.url()).host;
+      const host = browser.context.pages()[0]!;
       const settings = await browser.context.newPage(); await settings.goto('chrome://extensions');
       await settings.evaluate(() => new Promise<void>(resolve => {
         const api = chrome as unknown as { developerPrivate: { updateProfileConfiguration(options: object, callback: () => void): void } };
@@ -50,6 +51,28 @@ for (const directory of ['dist', 'release/extracted']) {
         });
         await eventually(() => current().evaluate(async items => {for (const item of items) await chrome.contextMenus.update(item.id,{type:item.type??'normal'});},MENU_ITEMS));
       }
+      async function closeFixtureWindow(windowId: number) {
+        // windows.remove can resolve before onRemoved reaches the worker.
+        await bounded(current().evaluate(async id => {
+          const removed = new Promise<void>(resolve => {
+            function onRemoved(closedId: number) {
+              if (closedId !== id) return;
+              chrome.windows.onRemoved.removeListener(onRemoved);
+              resolve();
+            }
+            chrome.windows.onRemoved.addListener(onRemoved);
+          });
+          await chrome.windows.remove(id);
+          await removed;
+        }, windowId), 10000);
+        // The popup's inspect request queues behind the worker's discard.
+        // Let both finish before a permission change reloads the extension.
+        await host.goto(new URL('ui/popup.html', current().url()).href);
+        assert.equal(await host.evaluate(async () => chrome.runtime.sendMessage({
+          type: 'inspect', windowId: (await chrome.windows.getCurrent()).id,
+        })), null);
+        await host.goto('about:blank');
+      }
       for (const allowed of [false, true]) {
         await configure(true, false);
         const state = await current().evaluate(async fileURL => {
@@ -65,7 +88,7 @@ for (const directory of ['dist', 'release/extracted']) {
         assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor,state.duplicate]);
         await invokeBundle(current(),directory,'tabs-right',state.anchor);
         assert.deepEqual(await tabIds(current(),state.windowId),[state.pin,state.anchor]);
-        await current().evaluate(id => chrome.windows.remove(id),state.windowId);
+        await closeFixtureWindow(state.windowId);
       }
       await configure(false, false);
       assert.equal(await current().evaluate(async () => await chrome.windows.create({incognito:true,url:'about:blank'})), null);
@@ -89,7 +112,7 @@ for (const directory of ['dist', 'release/extracted']) {
       // Close the disposable private window before shutting down Playwright's
       // persistent default context (which does not own that extra context).
       await configure(false,true);
-      await current().evaluate(id => chrome.windows.remove(id),privateWindow);
+      await closeFixtureWindow(privateWindow);
       await configure(false,false);
       assert.deepEqual(browser.errors,[]);
       console.log(`Access toggles verified: ${directory}, ${browser.context.browser()?.version()}`);
