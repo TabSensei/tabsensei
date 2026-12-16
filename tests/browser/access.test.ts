@@ -21,42 +21,47 @@ for (const directory of ['dist', 'release/extracted']) {
         const api = chrome as unknown as { developerPrivate: { updateProfileConfiguration(options: object, callback: () => void): void } };
         api.developerPrivate.updateProfileConfiguration({inDeveloperMode:true}, resolve);
       }));
-      // Chrome can expose a retiring worker and its replacement together.
-      // Keep the handle from the actual reload event until it is replaced.
       let activeWorker = browser.worker;
       const current = () => activeWorker;
+      const popup = new URL('ui/popup.html', browser.worker.url()).href;
+      async function inspectRecovery() {
+        assert.equal(await host.evaluate(async () => chrome.runtime.sendMessage({
+          type: 'inspect', windowId: (await chrome.windows.getCurrent()).id,
+        })), null);
+      }
       let configured = await current().evaluate(async () => ({
         file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
         incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
       }));
       async function configure(fileAccess: boolean, incognitoAccess: boolean) {
-        const previousWorker = current();
         const changed = configured.file !== fileAccess || configured.incognito !== incognitoAccess;
-        // Permission changes reload the extension. Never evaluate the retiring
-        // execution context while waiting for its replacement to register.
-        const next = changed ? browser.context.waitForEvent('serviceworker', {
-          predicate: worker => worker !== previousWorker && new URL(worker.url()).host === id, timeout: 15000,
-        }) : undefined;
-        void next?.catch(() => {});
         await bounded(settings.evaluate(({id,fileAccess,incognitoAccess}) => new Promise<void>((resolve,reject) => {
           const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
           api.developerPrivate.updateExtensionConfiguration({extensionId:id,fileAccess,incognitoAccess}, () => {
             if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message)); else resolve();
           });
         }), {id,fileAccess,incognitoAccess}),15000);
-        if (next) activeWorker = await next;
-        configured = {file:fileAccess,incognito:incognitoAccess};
-        // Use a fresh extension document for permission checks. A retiring
-        // worker may return undefined as its permission callbacks are torn down.
-        await host.goto(new URL('ui/help.html', current().url()).href);
+        // Chrome can briefly expose multiple workers during a permission
+        // reload. The first serviceworker event may belong to a retiring one.
+        // Use a fresh popup to verify permissions and wake the live worker.
         await eventually(async () => {
+          const workers = browser.context.serviceWorkers().filter(worker => worker.url() === browser.worker.url());
+          assert.equal(workers.length, 1);
+          const worker = workers[0]!;
+          if (changed) assert.ok(worker !== activeWorker, 'Waiting for the extension to reload');
+          await host.goto(popup);
           assert.deepEqual(await host.evaluate(async () => ({
             file: await new Promise<boolean>(resolve => chrome.extension.isAllowedFileSchemeAccess(resolve)),
             incognito: await new Promise<boolean>(resolve => chrome.extension.isAllowedIncognitoAccess(resolve)),
           })), {file:fileAccess,incognito:incognitoAccess});
-        });
+          await inspectRecovery();
+          await worker.evaluate(async items => {
+            for (const item of items) await chrome.contextMenus.update(item.id, { type: item.type ?? 'normal' });
+          }, MENU_ITEMS);
+          activeWorker = worker;
+        }, 15000);
+        configured = {file:fileAccess,incognito:incognitoAccess};
         await host.goto('about:blank');
-        await eventually(() => current().evaluate(async items => {for (const item of items) await chrome.contextMenus.update(item.id,{type:item.type??'normal'});},MENU_ITEMS));
       }
       async function closeFixtureWindow(windowId: number) {
         // windows.remove can resolve before onRemoved reaches the worker.
@@ -74,10 +79,8 @@ for (const directory of ['dist', 'release/extracted']) {
         }, windowId), 10000);
         // The popup's inspect request queues behind the worker's discard.
         // Let both finish before a permission change reloads the extension.
-        await host.goto(new URL('ui/popup.html', current().url()).href);
-        assert.equal(await host.evaluate(async () => chrome.runtime.sendMessage({
-          type: 'inspect', windowId: (await chrome.windows.getCurrent()).id,
-        })), null);
+        await host.goto(popup);
+        await inspectRecovery();
         await host.goto('about:blank');
       }
       for (const allowed of [false, true]) {
