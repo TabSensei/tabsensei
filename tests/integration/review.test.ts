@@ -119,6 +119,15 @@ test('queries and unresolved rechecks have deadlines too', async () => {
   assert.equal((await run('tabs-right', anchor)).stage, 'query');
 });
 
+test('loading an unrelated pinned tab does not invalidate a confirmed cleanup', async () => {
+  const raw = tabs.map(t => t.pinned ? { ...t, status: 'loading' } : t);
+  const removed: number[] = [];
+  const run = createCommandExecutor({ get: lookup(raw), async query() { return raw; },
+    async remove(id) { removed.push(id); } });
+  assert.equal((await run(plan.command, anchor, plan)).status, 'completed');
+  assert.deepEqual(removed, plan.selected);
+});
+
 test('uncommitted pages cannot be selected or counted as surviving copies', () => {
   const stable = tab(1, 0, { url: 'https://example.org' });
   const copy = tab(2, 1, { url: stable.url! });

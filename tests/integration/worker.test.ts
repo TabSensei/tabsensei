@@ -41,6 +41,7 @@ function wake(api: ReturnType<typeof backend>) {
       runtime: { ...api.runtime, getManifest: () => ({ action: { default_title: "TabSensei" } }), onMessage: event('confirm'), onInstalled: event('installed'), onStartup: event('startup') },
       contextMenus: { ...api.contextMenus, onClicked: event('click') },
       alarms: { onAlarm: event('alarm') }, windows: { onRemoved: event('removed') },
+      storage: { session: { async get() { return {}; } } },
       tabs: api.tabs, action: { async setTitle(data: unknown) { api.logs.push(data); }, async setBadgeText(data: unknown) { api.logs.push(data); } },
     },
   });

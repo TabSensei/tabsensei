@@ -43,8 +43,11 @@ A right-click result appears briefly on the pinned toolbar icon. If Chrome
 asks about unsaved work, answer the prompt and check the remaining tabs.
 TabSensei stops waiting after five seconds per removal. Chrome may still
 finish the request. After a timeout, other tabs can still be cleaned up.
-Wait five more seconds before explicitly retrying a tab you chose to keep.
-During those five seconds a late confirmation can join the same cleanup.
+Chrome can leave the request pending after you choose Stay. TabSensei
+skips that tab to avoid forcing an unanswered prompt to close. Close the tab
+yourself when ready. To protect against retries after a worker restart,
+TabSensei remembers only the pending tab ID in Chrome's session memory.
+For five seconds after timeout a late confirmation can join the same cleanup.
 Chrome can also report a manual close of the unchanged tab in that interval.
 A delayed closure alone never replaces an earlier recovery batch. Open the
 toolbar again to see the updated count.
@@ -101,6 +104,8 @@ For a guided test in a separate browser profile, see the [local demo](dev/fixtur
 - **contextMenus** puts the commands in Chrome's page menu.
 - **storage** keeps one batch of full web addresses (including query strings and
   fragments), positions, window ID and expiry in Chrome’s in-memory session storage.
+  It also protects unresolved close requests by ID, including in Incognito.
+  If the worker stops, these IDs can remain until Chrome restarts.
 - **alarms** wakes the worker to discard expired recovery data. Chrome can delay
   deletion while asleep. The five-minute limit applies even if the alarm is late.
   Choosing to reopen a page makes a normal request to its website.

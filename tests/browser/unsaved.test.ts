@@ -86,10 +86,12 @@ for (const answer of ['stay', 'leave', 'unanswered', 'late leave', 'stay and nav
         assert.equal(retried.pending, 1);
         assert.ok(!draft.isClosed());
         assert.ok(!(await worker.evaluate(() => chrome.tabs.query({}))).some(t => t.id === id));
-        // Only another explicit command after the guard expires may retry the draft.
+        // Stay and an unanswered prompt look identical. Never force another removal.
         await new Promise(resolve => setTimeout(resolve, 5100));
         assert.ok(!draft.isClosed());
-        assert.equal((await send(await plan())).removed, 1);
+        assert.equal((await send(await plan())).removed, 0);
+        assert.ok(!draft.isClosed());
+        await draft.close();
         return;
       }
       const followUp = await send({ ...next, selected: [id] });

@@ -27,5 +27,8 @@ export interface ClickedTab {
 export interface TabBrowser {
   query(query: { windowId: number }): Promise<readonly unknown[]>;
   get(id: number): Promise<unknown>;
-  remove(id: number, watchMs: number): Promise<void>;
+  remove(id: number): Promise<void>;
+  confirm?(id: number, removal: Promise<void>, watchMs: number): Promise<void>;
+  reserved?(ids: readonly number[]): Promise<Set<number>>;
+  protect?(id: number, removal: Promise<void>): Promise<void>;
 }

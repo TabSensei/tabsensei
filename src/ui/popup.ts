@@ -464,7 +464,7 @@ async function confirmSelection(request: Confirmation, groups: CopyGroup[], prev
     const open = result.stillOpen === undefined ? '' : ' (' + result.stillOpen + ' still open in this window)';
     message('Confirmed closed: ' + count(result.removed),
       result.pending + ' unconfirmed' + open + ', ' + result.failed + ' failed, ' + result.skipped +
-      ' skipped. Check for unsaved changes. After choosing Stay, wait five seconds before retrying. Check the toolbar for late closures.',
+      ' skipped. Check for unsaved changes. After choosing Stay, close that tab yourself when ready. Check the toolbar for late closures.',
       () => load(command, home, new Map()), 'Review remaining tabs');
   } else if (result.skipped) {
     message('Closed ' + result.removed + ' of ' + count(result.selected),

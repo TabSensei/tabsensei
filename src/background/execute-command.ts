@@ -24,16 +24,14 @@ function empty(status: ExecutionResult['status'], stage?: ExecutionResult['stage
   return { status, selected: 0, removed: 0, failed: 0, ...(stage === undefined ? {} : { stage }) };
 }
 
-// Chrome may never settle a cancelled beforeunload request. Suppress quick
-// repeats, then allow a fresh, explicitly requested cleanup to try again.
+// A second remove can force-close a tab with an unanswered prompt. Only
+// Chrome settling the original request can release the reservation.
 type Reservations = Map<number, Promise<void>>;
-function reserve(pending: Reservations, id: number, removal: Promise<void>, ms: number) {
+function reserve(pending: Reservations, id: number, removal: Promise<void>) {
   pending.set(id, removal);
   const release = () => {
     if (pending.get(id) === removal) pending.delete(id);
-    clearTimeout(timer);
   };
-  const timer = setTimeout(release, ms);
   void removal.then(release, release);
 }
 
@@ -81,6 +79,9 @@ export async function executeCommand(
       .filter(id => id !== anchor.id && id !== active.id);
   }
   if (selected.length === 0) return empty('noop');
+  const saved = browser.reserved ? await bounded(browser.reserved(selected), timeoutMs) : new Set<number>();
+  if (saved === expired) return empty('failed', 'query');
+  const protectedIds = saved;
   const windowId = snapshot.windowId;
   const byId = new Map(snapshot.tabs.map(tab => [tab.id, tab]));
   const unresolved = new Set<number>();
@@ -97,7 +98,7 @@ export async function executeCommand(
       const id = queue[next];
       if (id === undefined) return;
       next++;
-      if (pending.has(id)) { unresolved.add(id); continue; }
+      if (pending.has(id) || protectedIds.has(id)) { unresolved.add(id); continue; }
       // A previous removal may have waited on a dialog. Recheck the actual
       // target just before dispatch, without relying on shifting tab indices.
       try {
@@ -106,12 +107,19 @@ export async function executeCommand(
         if (live === expired || !stillSafe(live, byId.get(id)!)) { skipped++; continue; }
       } catch { skipped++; continue; }
       try {
-        const removal = browser.remove(id, timeoutMs * 2);
+        const removal = browser.remove(id);
+        const confirmation = browser.confirm?.(id, removal, timeoutMs * 2) ?? removal;
+        // A navigation may invalidate recovery before the removal settles.
+        void confirmation.catch(() => {});
         if (await bounded(removal, timeoutMs) === expired) {
           unresolved.add(id);
-          late.set(id, removal);
-          reserve(pending, id, removal, timeoutMs);
-        } else confirmed.add(id);
+          late.set(id, confirmation);
+          reserve(pending, id, removal);
+          if (browser.protect) await bounded(browser.protect(id, removal), timeoutMs).catch(() => {});
+        } else {
+          await confirmation;
+          confirmed.add(id);
+        }
       } catch { failed++; }
     }
   }

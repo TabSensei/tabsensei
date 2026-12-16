@@ -146,6 +146,14 @@ test('an early alarm reschedules deletion or removes the data if scheduling fail
   assert.equal(state.data, undefined);
 });
 
+test('a backward clock jump that extends recovery past five minutes deletes the batch', async () => {
+  const { recovery, state } = fixture();
+  await recovery.record(7, [web(1)]);
+  state.now -= 60 * 60 * 1000;
+  await recovery.discard();
+  assert.equal(state.data, undefined);
+});
+
 test('a restore accepted before the deadline finishes even after the deadline', async () => {
   const { state, recovery, api, opened } = fixture();
   const batch = (await recovery.record(7, [web(1), web(2), web(3)]))!;

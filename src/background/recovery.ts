@@ -71,7 +71,11 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
   async function current() {
     const batch = await api.read();
     if (batch === undefined) return;
-    if (valid(batch) && batch.expiresAt > now()) return batch;
+    if (valid(batch)) {
+      const remaining = batch.expiresAt - now();
+      // A backward clock jump must not turn five minutes into hours.
+      if (remaining > 0 && remaining <= RECOVERY_MS) return batch;
+    }
     await api.remove();
   }
 
@@ -103,7 +107,8 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       if (group.started && (previous?.windowId !== windowId || previous.expiresAt !== expiresAt)) return;
       // A late result alone cannot displace a previous recoverable cleanup.
       if (!group.started && previous) return;
-      if (now() >= expiresAt) return;
+      const remaining = expiresAt - now();
+      if (remaining <= 0 || remaining > RECOVERY_MS) return;
       const pages = [...(previous?.pages ?? []), page].sort((a, b) => a.index - b.index);
       await save({ windowId, expiresAt, pages });
       group.started = true;
@@ -134,7 +139,7 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       const result = pages.length ? await save({ windowId, expiresAt, pages }) : undefined;
       if (outstanding.size) {
         waiting = { windowId, expiresAt, pages: outstanding, started: !!result };
-        expiry = setTimeout(forgetWaiting, Math.max(0, expiresAt - now()));
+        expiry = setTimeout(forgetWaiting, Math.min(RECOVERY_MS, Math.max(0, expiresAt - now())));
         // Node test runners should be able to exit with an unanswered prompt.
         (expiry as { unref?: () => void }).unref?.();
       }
