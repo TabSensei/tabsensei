@@ -27,6 +27,7 @@ for (const path of ['toolbar', 'menu'] as const) {
         await button('Close 4 tabs').click();
         await button('Reopen last cleanup').waitFor();
         assert.match(await page.locator('main').innerText(), /Only 3 of 4 tabs can reopen/);
+        assert.match(await page.locator('main').innerText(), /can’t restore unsaved edits or page history/);
       } else {
         await invokeBundle(worker, 'release/extracted', 'tabs-right', state.anchor);
       }
@@ -47,6 +48,7 @@ for (const path of ['toolbar', 'menu'] as const) {
       assert.match(await page.locator('footer').innerText(), /3 tabs/);
       await button('Reopen last cleanup').click();
       await page.getByRole('heading', { name: 'Reopened 3 of 3 tabs' }).waitFor();
+      assert.match(await page.locator('#description').innerText(), /can’t restore unsaved edits or page history/);
       await eventually(async () => {
         const result = await page.evaluate(async () => (await chrome.tabs.query({ currentWindow: true }))
           .map(t => ({ url: t.url, active: t.active })));

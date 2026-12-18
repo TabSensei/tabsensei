@@ -64,7 +64,12 @@ small { display: block; color: var(--muted); font-size: .82rem; font-weight: 430
 .name bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .keep, .choice { gap: 12px; padding: 8px; margin: 0 -8px; min-height: 40px; border-radius: 7px; font-size: .94rem; }
 .choice { cursor: pointer; }
-.choice input, .keep svg { margin: 0; width: 18px; height: 18px; flex: none; accent-color: var(--brand); }
+.choice input { margin: 0; width: 18px; height: 18px; flex: none; accent-color: var(--brand); }
+@media (prefers-color-scheme: dark) and (forced-colors: none) {
+  .choice input:not(:checked) {
+    appearance: none; border: 2px solid var(--muted); border-radius: 3px; background: var(--paper);
+  }
+}
 .choice > span, .keep > span { flex: 1; min-width: 0; }
 .keep strong, .choice:not(:has(input:checked)) strong { color: var(--good); }
 .review .group-heading:not(:first-child) { border-top: 1px solid var(--line); padding-top: 8px; }
@@ -78,6 +83,8 @@ footer.actions { background: var(--paper); border-top: 1px solid var(--line); pa
 button:disabled { cursor: default; opacity: .5; }
 .note { padding: 16px; margin: 22px 0; background: var(--subtle); border-radius: 10px; font-size: .93rem; }
 .review .group-heading ~ :is(.keep, .choice) { margin-left: 2px; min-height: 38px; }
+/* Align the retained tab with the selectable tab names, leaving the checkbox column empty. */
+.review .keep { padding-inline-start: 38px; }
 #content > .primary { width: 100%; }
 #content:not(.review) .keep { border-top: 1px solid var(--line); border-radius: 0; padding-block: 12px; margin-inline: 0; padding-inline: 0; }
 header:has(.back) { border-bottom: 1px solid var(--line); margin-bottom: 8px; }

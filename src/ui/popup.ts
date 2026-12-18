@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ChevronRight, CircleHelp, Clock, FileText, Globe,
-  LayoutGrid, LockKeyhole, RotateCcw,
+  LayoutGrid, RotateCcw,
 } from 'lucide';
 import type { Offer, ReopenResult } from '../background/recovery.ts';
 import type { ExecutionResult } from '../background/execute-command.ts';
@@ -103,7 +103,7 @@ function command(id: CommandId, back: Screen) {
 
 function home() {
   screen('Which tabs should close?', 'Uncheck tabs to keep them. Pinned tabs stay open.');
-  description.append(element('small', 'Right-click → Tab Cleanup closes tabs immediately.'));
+  description.append(element('small', 'Right-click a page → Tab Cleanup closes tabs immediately.'));
   const launcher = description.lastChild!;
   void checkRecovery(launcher);
   for (const { title, items } of SHORTCUTS) {
@@ -152,7 +152,7 @@ function offerRecovery(batch: Offer, retry = false) {
       : result.status === 'closed' ? 'The original window is unavailable. Pages won’t open in another window.'
       : result.status === 'unavailable' ? 'Check which pages opened before trying again.'
       : result.retry ? 'Couldn’t reopen ' + count(result.retry.count) + '. Retry only those pages.'
-      : 'Pages opened in the background. Unsaved edits and page history may be lost.';
+      : 'Pages reopened in the background. TabSensei can’t restore unsaved edits or page history.';
     screen(result.reopened === undefined ? 'Recovery unavailable' : 'Reopened ' + result.reopened + ' of ' + count(batch.count),
       detail, home, 'Home');
     if (result.retry) offerRecovery(result.retry, true);
@@ -322,8 +322,8 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
   }
   screen(title, '', back);
   const keys = urlKeys(anchor.url);
-  const scope = plan.command === 'all-duplicates' ? 'Keeps one unpinned copy per page plus any pins.'
-    : plan.command === 'duplicates-page' ? 'Keeps this tab and any pins.'
+  const scope = plan.command === 'all-duplicates' ? 'One unpinned copy per page stays open, plus any pinned tabs.'
+    : plan.command === 'duplicates-page' ? 'This tab and pinned tabs stay open.'
     : plan.command === 'same-host' ? keys?.host
     : plan.command === 'same-domain' ? keys?.domain + (keys?.hostOnly ? ' · any port' : ' · all ports and subdomains') : undefined;
   content.className = 'review';
@@ -359,7 +359,9 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
   }
 
   function update() {
-    description.textContent = checked.size + ' of ' + count(n) + ' selected. ' + (scope || 'Pinned tabs stay open.');
+    // The duplicate preview also shows retained copies outside the selectable set.
+    const selection = duplicates ? count(checked.size) + ' selected to close.' : checked.size + ' of ' + count(n) + ' selected.';
+    description.textContent = selection + ' ' + (scope || 'Pinned tabs stay open.');
     close.textContent = 'Close ' + count(checked.size);
     close.disabled = !checked.size;
     warning.hidden = !checked.has(anchor.id);
@@ -432,7 +434,7 @@ function preview(ctx: Context, plan: Confirmation, back: Screen, previous?: Sele
         retained: keep.active ? 'Kept the current tab' : 'Kept the leftmost unpinned copy',
         candidates: tabs.filter(tab => eligible.has(tab.id)).map(tab => tab.id),
       });
-      kept.append(icon(LockKeyhole), element('span', 'Tab ' + (keep.index + 1) + ' · ' + why), element('strong', 'Keep'));
+      kept.append(element('span', 'Tab ' + (keep.index + 1) + ' · ' + why), element('strong', 'Stays open'));
       content.append(group, kept);
       for (const tab of tabs) if (eligible.has(tab.id)) choice(tab, keep);
     }
@@ -492,7 +494,7 @@ async function confirmSelection(request: Confirmation, groups: CopyGroup[], prev
   if (result.removed) {
     const note = result.recovery
       ? (result.recovery.count < result.removed ? 'Only ' + result.recovery.count + ' of ' + count(result.removed) + ' can reopen. ' : '') +
-        'Reopening loads saved addresses. Unsaved edits and page history may be lost.'
+        'TabSensei reopens pages but can’t restore unsaved edits or page history.'
       : privateWindow ? 'Incognito tabs can’t be restored.'
       : 'Batch recovery is unavailable. Repeat the shortcut below to reopen tabs one at a time. Unsaved changes may be lost.';
     content.insertBefore(element('p', note, 'note'), content.querySelector('.primary'));
