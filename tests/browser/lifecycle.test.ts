@@ -57,7 +57,7 @@ for (const directory of ['dist', 'release/extracted']) {
       assert.deepEqual(browser.errors, []);
       const extensionId = new URL(worker.url()).host;
       await worker.evaluate(() => chrome.storage.session.set({ lastCleanup: {
-        windowId: 1, expiresAt: Date.now() + 300000, pages: [{ url: 'https://example.org/', index: 1 }],
+        batchId: crypto.randomUUID(), windowId: 1, expiresAt: Date.now() + 300000, pages: [{ url: 'https://example.org/', index: 1 }],
       } }));
       await browser.close(); browser = undefined;
       // A real process restart reuses only this disposable test profile.

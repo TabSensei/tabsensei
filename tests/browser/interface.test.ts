@@ -24,6 +24,7 @@ for (const directory of ['dist', 'release/extracted']) {
           assert.ok(await page.locator('body').innerText().then(text => text.includes('Preview from the toolbar')));
           assert.match(await page.locator('body').innerText(), /choose a command from Tab Cleanup/);
           assert.match(await page.locator('body').innerText(), /Right-click commands close immediately/);
+          assert.match(await page.locator('main').innerText(), /Forget now to clear the saved cleanup/);
           await page.keyboard.press('Tab');
           assert.equal(await page.evaluate(() => document.activeElement?.textContent), 'Privacy');
           assert.equal(await page.locator('a:focus').evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
@@ -38,6 +39,7 @@ for (const directory of ['dist', 'release/extracted']) {
           assert.match(privacy, /Chrome Web Store User Data Policy, including its Limited Use requirements/);
           assert.match(privacy, /retained indefinitely/);
           assert.match(privacy, /storage permission.*in-memory session storage/);
+          assert.match(privacy, /Forget now.*browsing history unchanged/);
           assert.match(privacy, /alarms permission.*delete expired/);
           assert.match(privacy, /without recording a recovery batch/);
           assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);

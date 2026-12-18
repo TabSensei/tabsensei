@@ -14,13 +14,14 @@ function initializeMenus(reset = false): Promise<void> {
   return menus.ensure(reset).catch(() => console.error('TabSensei: menu reconciliation failed'));
 }
 
-type RecoveryRequest = { type: 'inspect'; windowId: number } | ({ type: 'reopen' } & Offer);
+type RecoveryRequest = { type: 'inspect'; windowId: number } | ({ type: 'reopen' | 'forget' } & Offer);
 
 function isRecoveryRequest(value: unknown): value is RecoveryRequest {
   if (!value || typeof value !== 'object') return false;
   const request = value as Partial<Offer> & { type?: unknown };
   return isBrowserId(request.windowId) && (request.type === 'inspect' ||
-    (request.type === 'reopen' && Number.isSafeInteger(request.expiresAt) &&
+    ((request.type === 'reopen' || request.type === 'forget') &&
+      typeof request.batchId === 'string' && !!request.batchId && Number.isSafeInteger(request.expiresAt) &&
       isBrowserId(request.count) && request.count > 0));
 }
 
@@ -53,6 +54,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, reply) => {
       (sender.tab && sender.tab.windowId !== message.windowId)) return false;
   if (message.type === 'inspect') {
     void recovery.inspect(message.windowId).then(batch => reply(batch ?? null), () => reply(null));
+  } else if (message.type === 'forget') {
+    void recovery.forget(message).then(reply, () => reply('unavailable'));
   } else {
     void execute.reopen(message).then(reply);
   }

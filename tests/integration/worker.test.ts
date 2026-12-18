@@ -88,11 +88,15 @@ test('worker rejects malformed recovery requests, non-popup senders and cross-wi
   const api = backend();
   const listener = wake(api).get('confirm')!;
   const popup = { url: api.runtime.getURL('ui/popup.html'), tab: { windowId: 7, incognito: false } };
-  const reopen = { type: 'reopen', windowId: 7, count: 1, expiresAt: Date.now() + 100 };
-  for (const request of [null, {}, { ...reopen, type: 'restore' }, { ...reopen, windowId: 8 },
+  const reopen = { type: 'reopen', batchId: crypto.randomUUID(), windowId: 7, count: 1, expiresAt: Date.now() + 100 };
+  const forget = { ...reopen, type: 'forget' };
+  for (const request of [null, { ...forget, batchId: '' }, { ...forget, windowId: 8 }, { ...forget, count: 0 },
+    { ...forget, expiresAt: null }, {}, { ...reopen, type: 'restore' }, { ...reopen, windowId: 8 },
     { ...reopen, count: 0 }, { ...reopen, expiresAt: 'never' }, { type: 'inspect', windowId: -1 }]) {
     assert.equal(listener(request, popup, assert.fail), false);
   }
+  assert.equal(listener(forget, { ...popup, tab: { windowId: 7, incognito: true } }, assert.fail), false);
+  assert.equal(listener(forget, { ...popup, url: api.runtime.getURL('ui/help.html') }, assert.fail), false);
   assert.equal(listener(reopen, { ...popup, id: 'other' }, assert.fail), false);
   assert.equal(listener(reopen, { ...popup, url: api.runtime.getURL('ui/help.html') }, assert.fail), false);
   assert.equal(listener(reopen, { ...popup, tab: { windowId: 7, incognito: true } }, assert.fail), false);

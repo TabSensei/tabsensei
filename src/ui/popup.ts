@@ -2,7 +2,7 @@ import {
   ArrowLeft, ChevronRight, CircleHelp, Clock, FileText, Globe,
   LayoutGrid, RotateCcw,
 } from 'lucide';
-import type { Offer, ReopenResult } from '../background/recovery.ts';
+import type { ForgetResult, Offer, ReopenResult } from '../background/recovery.ts';
 import type { ExecutionResult } from '../background/execute-command.ts';
 import { validateSnapshot } from '../browser/tab-snapshot.ts';
 import { COMMAND_GROUPS, SHORTCUTS, INACTIVITY_AGES, INACTIVITY_MENU_LABEL, type CommandId } from '../core/commands.ts';
@@ -162,8 +162,34 @@ function offerRecovery(batch: Offer, retry = false) {
   const status = element('span');
   status.id = 'recovery-count';
   action.setAttribute('aria-describedby', status.id);
+  const forget = button('Forget now', async () => {
+    clearTimeout(recoveryTimer);
+    action.disabled = forget.disabled = true;
+    let result: ForgetResult;
+    try {
+      result = await chrome.runtime.sendMessage({ type: 'forget', ...batch });
+    } catch { result = 'unavailable'; }
+    if (!forget.isConnected) return;
+    if (result !== 'forgotten') {
+      if (result === 'expired') {
+        message('Recovery changed', 'This cleanup expired or was replaced.', home, 'Back to commands');
+      } else {
+        message('Couldn’t confirm deletion', 'Check the toolbar and try again if the cleanup is still available.',
+          home, 'Back to commands');
+      }
+      return;
+    }
+    if (retry) description.textContent = 'The remaining pages were not reopened.';
+    content.querySelector('.note')?.remove();
+    const notice = element('span', 'Recovery cleared. Chrome’s history is unchanged.');
+    notice.tabIndex = -1;
+    footer.replaceChildren(notice);
+    notice.focus();
+  }, 'forget');
+  forget.title = 'Delete the saved addresses for this cleanup from TabSensei';
+  forget.setAttribute('aria-describedby', status.id);
   footer.className = 'recovery';
-  footer.replaceChildren(action, status);
+  footer.replaceChildren(action, status, forget);
   function update() {
     if (!action.isConnected) return;
     const remaining = batch.expiresAt - Date.now();

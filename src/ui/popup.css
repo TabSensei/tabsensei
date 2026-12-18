@@ -114,7 +114,8 @@ footer .warning { flex: 0 0 100%; margin: 0; }
 #description small { font-size: .875rem; margin-top: 2px; }
 footer.recovery { background: var(--wash); color: var(--brand); padding-block: 10px; }
 .recover { font-weight: 650; font-size: .96rem; gap: 7px; }
-.recover:hover { text-decoration: underline; }
+.forget { font-weight: 540; text-decoration: underline; text-underline-offset: 3px; }
+.recover:hover, .forget:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 #recovery-count { font-variant-numeric: tabular-nums; font-size: .83rem; }
 #content .keep + .primary { margin-top: 18px; }
 /* Keep all shortcuts visible with the two-line introduction. */

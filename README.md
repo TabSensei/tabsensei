@@ -12,7 +12,7 @@ analytics or background cleanup.
 
 **Chrome 123+** · **Manifest V3** · [MIT license](LICENSE) · [Contributing](CONTRIBUTING.md)
 
-<img src="docs/assets/toolbar.png" width="350" alt="Choose a cleanup command in the toolbar"> <img src="docs/assets/review.png" width="350" alt="Review duplicate tabs with fictional examples">
+<img src="docs/assets/toolbar.png" width="350" alt="Toolbar with cleanup commands, Reopen last cleanup and Forget now"> <img src="docs/assets/review.png" width="350" alt="Review duplicate tabs with fictional examples">
 
 ## Try it
 
@@ -65,6 +65,10 @@ Only the latest regular cleanup that closed tabs is kept. Incognito tabs, URLs
 with embedded credentials, file pages and internal pages are excluded. Closing
 the window or restarting Chrome ends recovery.
 
+Choose **Forget now** beside the recovery count to delete the saved cleanup
+immediately. This also clears any pages awaiting a retry. Open tabs and
+Chrome’s own browsing history stay unchanged.
+
 For individual tabs use **⌘ Shift T** on macOS or **Ctrl Shift T** on Windows
 and Linux to reopen a tab. Repeat for more tabs. Chrome may lose unsaved
 changes and cannot reopen closed Incognito tabs.
@@ -103,7 +107,8 @@ For a guided test in a separate browser profile, see the [local demo](dev/fixtur
   database or reports your tab activity to a server.
 - **contextMenus** puts the commands in Chrome's page menu.
 - **storage** keeps one batch of full web addresses (including query strings and
-  fragments), positions, window ID and expiry in Chrome’s in-memory session storage.
+  fragments), positions, window ID, expiry and a random ID for that cleanup
+  in Chrome’s in-memory session storage.
   It also protects unresolved close requests by ID, including in Incognito.
   If the worker stops, these IDs can remain until Chrome restarts.
 - **alarms** wakes the worker to discard expired recovery data. Chrome can delay

@@ -5,10 +5,12 @@ export const RECOVERY_KEY = 'lastCleanup';
 export const RECOVERY_MS = 5 * 60 * 1000;
 
 interface Page { index: number; url: string }
-interface Batch { windowId: number; expiresAt: number; pages: Page[] }
+interface Identity { batchId: string; windowId: number; expiresAt: number }
+interface Batch extends Identity { pages: Page[] }
 
 // Only these fields cross the worker boundary. Never accept URLs from a popup.
-export interface Offer { windowId: number; expiresAt: number; count: number }
+export interface Offer extends Identity { count: number }
+export type ForgetResult = 'forgotten' | 'expired' | 'unavailable';
 export interface ReopenResult {
   status: 'finished' | 'expired' | 'closed' | 'busy' | 'unavailable';
   reopened?: number;
@@ -20,6 +22,7 @@ export interface RecoveryApi {
   write(batch: Batch): Promise<void>;
   remove(): Promise<void>;
   schedule(when: number): Promise<void>;
+  cancelAlarm(): Promise<void>;
   normalWindow(windowId: number): Promise<boolean>;
   open(windowId: number, page: Page): Promise<void>;
 }
@@ -29,6 +32,7 @@ export const chromeRecovery: RecoveryApi = {
   write: batch => chrome.storage.session.set({ [RECOVERY_KEY]: batch }),
   remove: () => chrome.storage.session.remove(RECOVERY_KEY),
   schedule: when => chrome.alarms.create(RECOVERY_KEY, { when }),
+  async cancelAlarm() { await chrome.alarms.clear(RECOVERY_KEY); },
   async normalWindow(windowId) {
     const win = await chrome.windows.get(windowId);
     return win.id === windowId && win.incognito === false;
@@ -49,13 +53,19 @@ function eligible(url: unknown): url is string {
 function valid(value: unknown): value is Batch {
   if (!value || typeof value !== 'object') return false;
   const batch = value as Partial<Batch>;
-  return isBrowserId(batch.windowId) && Number.isSafeInteger(batch.expiresAt) &&
+  return typeof batch.batchId === 'string' && !!batch.batchId &&
+    isBrowserId(batch.windowId) && Number.isSafeInteger(batch.expiresAt) &&
     Array.isArray(batch.pages) && batch.pages.length > 0 &&
     batch.pages.every(page => isBrowserId(page?.index) && eligible(page?.url));
 }
 
-function offer({ windowId, expiresAt, pages }: Batch): Offer {
-  return { windowId, expiresAt, count: pages.length };
+function offer({ batchId, windowId, expiresAt, pages }: Batch): Offer {
+  return { batchId, windowId, expiresAt, count: pages.length };
+}
+
+function matches(batch: Batch, request: Identity) {
+  return batch.batchId === request.batchId && batch.windowId === request.windowId &&
+    batch.expiresAt === request.expiresAt;
 }
 
 export function createRecovery(api: RecoveryApi, now = Date.now) {
@@ -81,7 +91,7 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
 
   // Keep only eligible outstanding addresses in worker memory. A promise
   // that never settles holds a token, not the snapshot or a page address.
-  let waiting: { windowId: number; expiresAt: number; pages: Map<symbol, Page>; started: boolean } | undefined;
+  let waiting: (Identity & { pages: Map<symbol, Page>; started: boolean }) | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
   function forgetWaiting() {
     clearTimeout(expiry);
@@ -101,16 +111,16 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       if (!page || !group) return;
       group.pages.delete(token);
       if (!group.pages.size) forgetWaiting();
-      const { windowId, expiresAt } = group;
+      const { batchId, windowId, expiresAt } = group;
       if (!closed || now() >= expiresAt || !await api.normalWindow(windowId)) return;
       const previous = await current();
-      if (group.started && (previous?.windowId !== windowId || previous.expiresAt !== expiresAt)) return;
+      if (group.started && (!previous || !matches(previous, group))) return;
       // A late result alone cannot displace a previous recoverable cleanup.
       if (!group.started && previous) return;
       const remaining = expiresAt - now();
       if (remaining <= 0 || remaining > RECOVERY_MS) return;
       const pages = [...(previous?.pages ?? []), page].sort((a, b) => a.index - b.index);
-      await save({ windowId, expiresAt, pages });
+      await save({ batchId, windowId, expiresAt, pages });
       group.started = true;
     });
   }
@@ -136,9 +146,11 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       }
       if ((!pages.length && !outstanding.size) || !await api.normalWindow(windowId)) return;
       const expiresAt = now() + RECOVERY_MS;
-      const result = pages.length ? await save({ windowId, expiresAt, pages }) : undefined;
+      // A stale popup must never clear a replacement with the same count and deadline.
+      const identity = { batchId: crypto.randomUUID(), windowId, expiresAt };
+      const result = pages.length ? await save({ ...identity, pages }) : undefined;
       if (outstanding.size) {
-        waiting = { windowId, expiresAt, pages: outstanding, started: !!result };
+        waiting = { ...identity, pages: outstanding, started: !!result };
         expiry = setTimeout(forgetWaiting, Math.min(RECOVERY_MS, Math.max(0, expiresAt - now())));
         // Node test runners should be able to exit with an unanswered prompt.
         (expiry as { unref?: () => void }).unref?.();
@@ -154,10 +166,23 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
     });
   }
 
+  function forget(request: Offer): Promise<ForgetResult> {
+    return serial(async () => {
+      const batch = await current();
+      if (!batch || !matches(batch, request)) return 'expired';
+      // Forget the whole cleanup, even if a late confirmation changed its count.
+      await api.remove();
+      if (waiting?.batchId === batch.batchId) forgetWaiting();
+      // An overdue alarm is harmless if Chrome cannot cancel it.
+      await api.cancelAlarm().catch(() => {});
+      return 'forgotten';
+    });
+  }
+
   function reopen(request: Offer): Promise<ReopenResult> {
     return serial<ReopenResult>(async () => {
       const batch = await current();
-      if (!batch || batch.windowId !== request.windowId || batch.expiresAt !== request.expiresAt ||
+      if (!batch || !matches(batch, request) ||
           batch.pages.length !== request.count) return { status: 'expired' };
 
       // Accept the whole request before expiry. Never truncate an accepted
@@ -199,7 +224,7 @@ export function createRecovery(api: RecoveryApi, now = Date.now) {
       }
     });
   }
-  return { record, inspect, reopen, discard };
+  return { record, inspect, reopen, forget, discard };
 }
 
 export type Recovery = ReturnType<typeof createRecovery>;

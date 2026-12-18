@@ -32,7 +32,10 @@ for (const path of ['toolbar', 'menu'] as const) {
         await invokeBundle(worker, 'release/extracted', 'tabs-right', state.anchor);
       }
       const batch = await worker.evaluate(async () => (await chrome.storage.session.get('lastCleanup'))['lastCleanup']);
+      assert.ok(batch && typeof batch === 'object' && 'batchId' in batch && typeof batch.batchId === 'string');
+      assert.match(batch.batchId, /^[a-f0-9-]{36}$/);
       assert.deepEqual(batch, {
+        batchId: batch.batchId,
         windowId: state.windowId,
         expiresAt: (await worker.evaluate(() => chrome.alarms.get('lastCleanup')))!.scheduledTime,
         pages: urls.map((url, i) => ({ url, index: i + 2 })),
@@ -117,6 +120,76 @@ test('closing the source window clears private addresses without offering them e
     assert.equal(other, null);
     await worker.evaluate(id => chrome.windows.remove(id), state.windowId);
     await eventually(async () => assert.deepEqual(await worker.evaluate(() => chrome.storage.session.get('lastCleanup')), {}));
+    assert.deepEqual(b.errors, []);
+  } finally { await b.close(); }
+});
+
+test('Forget now clears recovery from results and home without disturbing open tabs or safety guards', async () => {
+  const b = await launchExtension('release/extracted');
+  try {
+    const { worker, base, context } = b;
+    const page = context.pages()[0]!;
+    page.setDefaultTimeout(5000);
+    await page.setViewportSize({ width: 440, height: 558 });
+    await page.goto(new URL('ui/popup.html', worker.url()).href);
+    const button = (name: string) => page.getByRole('button', { name, exact: true });
+    const guard = { 'unresolvedClose:9999999': true };
+    await page.evaluate(guard => chrome.storage.session.set(guard), guard);
+    for (const screen of ['result', 'home']) {
+      const target = await page.evaluate(url => chrome.tabs.create({ url, active: false }), base + '/Private?q=a#b');
+      await waitForLoadedTabs(worker, target.windowId);
+      await button('Tabs to the Right').click();
+      await button('Close 1 tab').click();
+      await button('Forget now').waitFor();
+      if (screen === 'home') await button('Home').click();
+      await button('Forget now').waitFor();
+      assert.ok(await page.evaluate(async () => !!(await chrome.storage.session.get('lastCleanup'))['lastCleanup']));
+      const tabs = () => page.evaluate(async () => (await chrome.tabs.query({ currentWindow: true })).map(t => t.id));
+      const before = await tabs();
+      await button('Forget now').press('Enter');
+      await page.getByText(/Recovery cleared/).waitFor();
+      assert.equal(await button('Reopen last cleanup').count(), 0);
+      assert.deepEqual(await tabs(), before);
+      assert.deepEqual(await page.evaluate(() => chrome.storage.session.get(null)), guard);
+      assert.equal(await page.evaluate(async () => !!await chrome.alarms.get('lastCleanup')), false);
+      await page.reload();
+      await button('Tabs to the Right').waitFor();
+      assert.equal(await button('Forget now').count(), 0);
+    }
+    assert.deepEqual(b.errors, []);
+  } finally { await b.close(); }
+});
+
+test('a stale Forget now action leaves the replacement available after worker suspension', async () => {
+  const b = await launchExtension('release/extracted');
+  try {
+    const { worker, base, context } = b;
+    const page = context.pages()[0]!;
+    page.setDefaultTimeout(5000);
+    await page.goto(new URL('ui/popup.html', worker.url()).href);
+    const anchor = await page.evaluate(() => chrome.tabs.getCurrent());
+    const cleanup = async (path: string) => {
+      await page.evaluate(url => chrome.tabs.create({ url, active: false }), base + path);
+      await waitForLoadedTabs(worker, anchor!.windowId);
+      await invokeBundle(worker, 'release/extracted', 'tabs-right', anchor!.id);
+    };
+    const forget = page.getByRole('button', { name: 'Forget now' });
+    await cleanup('/First');
+    await page.reload();
+    await forget.waitFor();
+    await cleanup('/Second');
+    const saved = await page.evaluate(() => chrome.storage.session.get('lastCleanup'));
+    const session = await context.newCDPSession(page);
+    await session.send('ServiceWorker.enable');
+    await session.send('ServiceWorker.stopAllWorkers');
+    await session.detach();
+    await forget.click();
+    await page.getByRole('heading', { name: 'Recovery changed' }).waitFor();
+    assert.deepEqual(await page.evaluate(() => chrome.storage.session.get('lastCleanup')), saved);
+    await page.getByRole('button', { name: 'Back to commands' }).click();
+    await forget.click();
+    await page.getByText(/Recovery cleared/).waitFor();
+    assert.deepEqual(await page.evaluate(() => chrome.storage.session.get('lastCleanup')), {});
     assert.deepEqual(b.errors, []);
   } finally { await b.close(); }
 });

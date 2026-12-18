@@ -12,6 +12,7 @@ function fixture() {
     async write(data) { state.data = structuredClone(data); },
     async remove() { state.data = undefined; },
     async schedule(when) { state.alarm = when; },
+    async cancelAlarm() { state.alarm = 0; },
     async normalWindow(id) { return state.window && id === 7; },
     async open(id, page) { assert.equal(id, 7); opened.push(page.index); },
   };
@@ -39,8 +40,10 @@ test('partial cleanup retains only confirmed web pages in strip order and no ext
   assert.equal(result.pending, 1);
   assert.equal(result.removed, 2);
   assert.equal(state.alarm, now() + RECOVERY_MS);
-  assert.deepEqual(result.recovery, { count: 2, windowId: 7, expiresAt: state.alarm });
-  assert.deepEqual(state.data, { windowId: 7, expiresAt: state.alarm,
+  const batchId = result.recovery!.batchId;
+  assert.match(batchId, /^[a-f0-9-]{36}$/);
+  assert.deepEqual(result.recovery, { batchId, count: 2, windowId: 7, expiresAt: state.alarm });
+  assert.deepEqual(state.data, { batchId, windowId: 7, expiresAt: state.alarm,
     pages: [1, 4].map(index => ({ index, url: web(index).url })) });
   assert.ok(!JSON.stringify(result).includes('example.org'));
 });
@@ -197,4 +200,56 @@ test('late confirmations preserve order and deadline, never resurrect or replace
     assert.deepEqual(opened, change === 'append' ? [1, 2] : change === 'replaced' ? [3] :
       change === 'claimed' || change === 'dismissed' ? [2] : [], change);
   }
+});
+
+test('forget targets the displayed cleanup even across restarts and identical counts and deadlines', async () => {
+  const { recovery, state, opened, api, now } = fixture();
+  const first = (await recovery.record(7, [web(1)]))!;
+  const second = (await recovery.record(7, [web(2)]))!;
+  const woke = createRecovery(api, now);
+  assert.notEqual(first.batchId, second.batchId);
+  assert.equal(await woke.forget(first), 'expired');
+  assert.equal(await woke.forget({ ...second, windowId: 8 }), 'expired');
+  assert.equal((await woke.reopen(first)).status, 'expired');
+  assert.deepEqual(await woke.inspect(7), second);
+  assert.equal(state.alarm, second.expiresAt);
+  const clearing = woke.forget(second);
+  const reopening = woke.reopen(second);
+  assert.equal(await clearing, 'forgotten');
+  assert.equal((await reopening).status, 'expired');
+  assert.equal(await woke.forget(second), 'expired');
+  assert.equal(state.data, undefined);
+  assert.equal(state.alarm, 0);
+  assert.deepEqual(opened, []);
+});
+
+test('forget clears late additions and prevents outstanding closes from recreating the batch', async () => {
+  const { recovery, state } = fixture();
+  const before = deferred<void>(), after = deferred<void>();
+  const batch = (await recovery.record(7, [web(1)], [
+    { tab: web(2), removal: before.promise }, { tab: web(3), removal: after.promise },
+  ]))!;
+  before.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal((await recovery.inspect(7))?.count, 2);
+  assert.equal(await recovery.forget(batch), 'forgotten');
+  after.resolve();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.data, undefined);
+  assert.equal(await recovery.inspect(7), undefined);
+});
+
+test('forget reports failed deletion and can clear a partial retry even if alarm cancellation fails', async () => {
+  const { recovery, api, state } = fixture();
+  const batch = (await recovery.record(7, [web(1), web(2)]))!;
+  api.open = async (_, page) => { if (page.index === 2) throw new Error('failed'); };
+  const retry = (await recovery.reopen(batch)).retry!;
+  const remove = api.remove;
+  api.remove = async () => { throw new Error('unavailable'); };
+  await assert.rejects(recovery.forget(retry), /unavailable/);
+  assert.deepEqual(await recovery.inspect(7), retry);
+  api.remove = remove;
+  api.cancelAlarm = async () => { throw new Error('alarm already fired'); };
+  assert.equal(await recovery.forget(retry), 'forgotten');
+  assert.equal(state.data, undefined);
 });
