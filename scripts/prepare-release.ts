@@ -1,4 +1,5 @@
 import { releasePath } from './package.ts';
+import { privacyPage } from './privacy-page.ts';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -6,19 +7,7 @@ import { join } from 'node:path';
 
 const digest = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 await mkdir('docs/privacy', { recursive: true });
-const source = await readFile('src/ui/privacy.html', 'utf8');
-const css = await readFile('src/ui/help.css', 'utf8');
-const logo = await readFile('public/icons/icon-128.png');
-// Reuse the actual policy paragraphs so the public draft cannot silently diverge.
-const main = source.match(/<main>([\s\S]*?)<\/main>/)?.[1];
-assert.ok(main);
-const content = main.replace('../icons/icon-128.png', `data:image/png;base64,${logo.toString('base64')}`)
-  + '<p><a href="mailto:tabsensei.support@gmail.com">Contact TabSensei support</a></p>';
-const html = `<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>TabSensei — Privacy</title><style>${css}</style></head>
-<body><main>${content}<aside>If you view this page on GitHub Pages, GitHub logs your IP address for security. This happens when you visit the website. The extension works offline.</aside></main></body></html>\n`;
+const html = await privacyPage();
 await writeFile('docs/privacy/index.html', html);
 
 const pairs = [

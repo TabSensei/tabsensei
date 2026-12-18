@@ -57,10 +57,13 @@ npm run test:browser
 
 `npm run dist` creates a versioned ZIP and an extracted copy in `release/`.
 `npm run prepare:release` also verifies license and artwork hashes and regenerates
-[the standalone privacy page](docs/privacy/index.html). Edit
-[src/ui/privacy.html](src/ui/privacy.html) first and include the regenerated page
-if it changes. Run `npm run capture:release` to check that the two policies agree
-and to create local screenshots in `output/`. These commands do not publish.
+[the standalone privacy page](docs/privacy/index.html). Edit the policy text in
+[src/ui/privacy.html](src/ui/privacy.html) and the website layout in
+[privacy.css](dev/website/privacy.css). The [page generator](scripts/privacy-page.ts)
+embeds the homepage palette, fonts, licenses and landscape for offline use.
+Include the regenerated page if it changes. Run `npm run capture:release` to check
+that the two policies agree and to create local screenshots in `output/`.
+These commands do not publish.
 
 Submit a focused pull request describing the user-visible change and the checks
 you ran. Mention anything you could not test. Leave generated bundles, logs,

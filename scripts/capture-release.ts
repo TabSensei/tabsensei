@@ -51,17 +51,26 @@ try {
   await page.emulateMedia({colorScheme:'light'});
   await page.goto(`chrome-extension://${extensionId}/ui/privacy.html`);
   // Compare policy paragraphs independently of support navigation.
-  const policySelector = 'main > h2, main > p:not(:has(a))';
+  const policySelector = 'main > h2, main > p:not(:has(time))';
   const policyText = await page.locator(policySelector).allTextContents();
+  const updated = await page.locator('main p:has(time)').innerText();
   await capture('privacy-bundled');
   const privacyURL = pathToFileURL(resolve('docs/privacy/index.html')).href;
   await page.goto(privacyURL);
-  assert.deepEqual(await page.locator(policySelector).allTextContents(), policyText);
+  assert.deepEqual(await page.locator('article > h2, article > p').allTextContents(), policyText);
+  assert.equal(await page.locator('header p:has(time)').innerText(), updated);
   assert.match(await page.locator('aside').innerText(), /GitHub logs your IP address/);
   await page.locator('.brand img').evaluate((image:HTMLImageElement) => image.decode());
   await page.keyboard.press('Tab');
-  assert.equal(await page.locator('a:focus').getAttribute('href'), 'mailto:tabsensei.support@gmail.com');
-  assert.equal(await page.locator('a:focus').evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+  assert.equal(await page.locator('a:focus').getAttribute('href'), '../index.html');
+  const support = page.locator('a[href="mailto:tabsensei.support@gmail.com"]');
+  const links = await page.locator('a').count();
+  for (let i = 1; i < links && !await support.evaluate(link => link === document.activeElement); i++) {
+    await page.keyboard.press('Tab');
+  }
+  assert.ok(await support.evaluate(link => link === document.activeElement));
+  assert.equal(await support.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
+  await page.evaluate(() => window.scrollTo(0, 0));
   await capture('privacy-standalone', true);
   for (const width of [320,360,1280]) {
     await page.setViewportSize({width,height:800});

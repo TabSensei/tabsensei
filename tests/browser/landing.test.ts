@@ -95,3 +95,38 @@ test('scrolling turns tabs into leaves and respects a live change to reduced mot
   await page.keyboard.press('Enter');
   assert.equal(await page.locator('.floating:visible').count(), 3);
 });
+
+test('the privacy page works offline with the same policy and keyboard-accessible sections', async t => {
+  const browser = await chromium.launch({ channel: 'chromium' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ offline: true });
+  await page.goto(new URL('../../src/ui/privacy.html', import.meta.url).href);
+  const policy = await page.locator('main > h2, main > p:not(:has(time))').allTextContents();
+  const date = await page.locator('time').getAttribute('datetime');
+
+  const url = new URL('privacy/index.html', landing).href;
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  await page.goto(url);
+  await page.evaluate(() => document.fonts.ready);
+  assert.deepEqual(requests, [url]);
+  assert.deepEqual(await page.locator('article > h2, article > p').allTextContents(), policy);
+  assert.equal(await page.locator('time').getAttribute('datetime'), date);
+  assert.equal(await page.locator('script, form').count(), 0);
+  assert.match(await page.locator('aside').innerText(), /GitHub logs your IP address/);
+  for (const width of [1440, 881, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  }
+  const sections = page.locator('nav a');
+  assert.deepEqual(await sections.allTextContents(), await page.locator('article h2').allTextContents());
+  for (const link of await sections.all()) {
+    await link.press('Enter');
+    assert.equal(await page.locator('h2:focus').textContent(), await link.textContent());
+  }
+  await page.getByRole('link', { name: 'Back to top' }).click();
+  assert.equal(await page.evaluate(() => scrollY), 0);
+  await page.getByRole('link', { name: 'Back to home' }).click();
+  assert.equal(page.url(), landing.href);
+  assert.equal(await page.getByRole('link', { name: 'Privacy policy' }).getAttribute('href'), 'privacy/index.html');
+});
