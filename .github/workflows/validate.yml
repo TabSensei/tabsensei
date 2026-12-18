@@ -32,3 +32,16 @@ jobs:
           git diff --exit-code -- docs/privacy/index.html
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - name: Report tested package checksum
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { createHash } from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const { zip } = JSON.parse(readFileSync('docs/release/local-artifacts.json', 'utf8'));
+          const digest = createHash('sha256').update(readFileSync(zip.path)).digest('hex');
+          assert.equal(digest, zip.sha256, 'Browser tests rebuilt a different package');
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+            `**${process.env.RUNNER_OS}** · \`${process.env.GITHUB_SHA}\`\n\n${zip.path} · SHA-256 \`${digest}\`\n`);
+          NODE

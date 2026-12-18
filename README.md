@@ -10,7 +10,7 @@ everything eligible on that side immediately, right-click a page and choose
 Pinned tabs stay open. All commands run locally in one window. No account,
 analytics or background cleanup.
 
-**Chrome 123+** · **Manifest V3** · [MIT license](LICENSE) · [Contributing](CONTRIBUTING.md)
+**Chrome 123+** · **Manifest V3** · [MIT license](LICENSE) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md)
 
 <img src="docs/assets/toolbar.png" width="350" alt="Toolbar with cleanup commands, Reopen last cleanup and Forget now"> <img src="docs/assets/review.png" width="350" alt="Review duplicate tabs with fictional examples">
 

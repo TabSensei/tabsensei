@@ -69,3 +69,39 @@ Submit a focused pull request describing the user-visible change and the checks
 you ran. Mention anything you could not test. Leave generated bundles, logs,
 profiles and credentials out of commits. Contributions are under the project's
 [MIT License](LICENSE). Preserve attribution for third-party material.
+
+## Prepare a release candidate
+
+Start a new version only after the previous release is complete. Run
+`npm run release:version -- 0.2.1` with the intended next version. This updates
+the manifest, package and lockfile together and opens a section in the
+[changelog](CHANGELOG.md). Replace the placeholder with user-facing changes.
+Review and commit the files through the usual contribution process.
+
+Use a full checkout with current release tags, a local `main` branch, Node
+from the selected commit’s `.nvmrc`, Git, tar, installed dependencies and
+Playwright Chromium. Select the reviewed commit on main explicitly. The
+command runs that commit’s build scripts, so use only trusted sources.
+
+```sh
+npm run release:prepare -- VERSION COMMIT
+npm run release:verify -- VERSION COMMIT PATH_TO_ORIGINAL_ZIP
+```
+
+Preparation exports the commit to a temporary directory, runs a clean install,
+`check`, notice and policy validation, and the browser suite. The ZIP must be
+identical across both builds. Release notes come from the matching section
+in the current checkout's changelog so documentation can follow a code freeze.
+The command leaves the installed `dist/` and existing `release/` untouched.
+
+Find the ZIP, SHA-256 file, release notes and candidate metadata in
+`output/releases/VERSION/FULL_COMMIT/`. Changed artifacts are never overwritten.
+Both commands accept an optional original ZIP for byte comparison. Verification
+checks the saved files against one another, the committed manifest, the
+changelog and the prior release tag. Compare the checksum with an independently
+saved value before distribution. Review every permission and privacy change.
+GitHub Actions reports the ZIP checksum for each platform after tests pass.
+
+A `vX.Y.Z` tag identifies the source of a package confirmed live on the Chrome
+Web Store. The annotation includes its uploaded ZIP checksum. Listing-only
+updates keep the same tag. These commands never submit, publish or push.

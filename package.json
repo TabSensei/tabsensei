@@ -27,6 +27,9 @@
     "test:native:idle": "npm run dist && node scripts/native-idle.ts",
     "test:native:access": "npm run dist && node scripts/native-surfaces.ts",
     "demo": "npm run dist && node scripts/demo.ts",
+    "release:version": "node scripts/release.ts version",
+    "release:prepare": "node scripts/release.ts prepare",
+    "release:verify": "node scripts/release.ts verify",
     "prepare:release": "npm run dist && node scripts/prepare-release.ts",
     "capture:release": "npm run prepare:release && node scripts/capture-release.ts"
   },
