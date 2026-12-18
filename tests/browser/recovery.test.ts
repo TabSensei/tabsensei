@@ -143,6 +143,14 @@ test('Forget now clears recovery from results and home without disturbing open t
       await button('Forget now').waitFor();
       if (screen === 'home') await button('Home').click();
       await button('Forget now').waitFor();
+      if (screen === 'home') {
+        // Leave the count as much space as it has with wider Linux button labels.
+        await button('Reopen last cleanup').evaluate(el => { el.style.minWidth = '204px'; });
+        await button('Forget now').evaluate(el => { el.style.minWidth = '89px'; });
+        assert.ok(await page.locator('main').evaluate(el => el.scrollHeight <= el.clientHeight),
+          'Recovery actions must leave room for all launcher commands');
+        assert.ok(await page.locator('footer').evaluate(el => el.scrollWidth <= el.clientWidth));
+      }
       assert.ok(await page.evaluate(async () => !!(await chrome.storage.session.get('lastCleanup'))['lastCleanup']));
       const tabs = () => page.evaluate(async () => (await chrome.tabs.query({ currentWindow: true })).map(t => t.id));
       const before = await tabs();

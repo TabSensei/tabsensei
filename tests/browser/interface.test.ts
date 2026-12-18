@@ -77,6 +77,13 @@ for (const directory of ['dist', 'release/extracted']) {
       assert.deepEqual(bounds, [128, 128, 16, 16, 112, 112], '16px transparent store icon margins');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.ok(await page.locator('main').evaluate(el => el.scrollHeight <= el.clientHeight));
+      // Exercise the wrapped Linux hint even on hosts with narrower system fonts.
+      const hint = page.locator('#description small');
+      await hint.evaluate(el => { el.style.maxWidth = '60%'; });
+      assert.ok(await hint.evaluate(el => el.clientHeight > parseFloat(getComputedStyle(el).lineHeight)));
+      assert.ok(await page.locator('main').evaluate(el => el.scrollHeight <= el.clientHeight),
+        'All commands must fit when the page-menu hint wraps');
+      await hint.evaluate(el => { el.style.maxWidth = ''; });
       const first = page.locator('main button').first();
       const background = () => first.evaluate(el => getComputedStyle(el).backgroundColor);
       assert.equal(await background(), 'rgba(0, 0, 0, 0)');

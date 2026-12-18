@@ -116,9 +116,15 @@ footer.recovery { background: var(--wash); color: var(--brand); padding-block: 1
 .recover { font-weight: 650; font-size: .96rem; gap: 7px; }
 .forget { font-weight: 540; text-decoration: underline; text-underline-offset: 3px; }
 .recover:hover, .forget:hover { text-decoration: underline; text-decoration-thickness: 2px; }
-#recovery-count { font-variant-numeric: tabular-nums; font-size: .83rem; }
+/* Wrap the count between the buttons before moving an action to a new row. */
+#recovery-count {
+  flex: 1 1 5rem; text-align: center; text-wrap: balance;
+  font-variant-numeric: tabular-nums; font-size: .83rem;
+}
 #content .keep + .primary { margin-top: 18px; }
-/* Keep all shortcuts visible with the two-line introduction. */
+/* Share the remaining height when the launcher hint wraps in wider fonts. */
+main:has(#description small) { display: flex; flex-direction: column; }
+main:has(#description small) #description { margin-bottom: 0; }
+main:has(#description small) #content { display: flex; flex-direction: column; min-height: 0; }
 main:has(#description small) h2 { margin-top: 9px; }
-main:has(#description small) .command { min-height: 38px; }
-main:has(#description small) #description { margin-bottom: 9px; }
+main:has(#description small) .command { flex: 0 1 38px; min-height: auto; padding-block: 3px; }
