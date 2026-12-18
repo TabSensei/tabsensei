@@ -8,7 +8,7 @@ and Arjun Urs. The current implementation uses no runtime code from that project
 The [framed Wise Owl](dev/artwork/masters/wise-owl-tab.svg) puts the
 [standalone owl](dev/artwork/masters/wise-owl.svg) inside a browser tab.
 The original owl concept was developed with ImageGen. The [small master](dev/artwork/masters/wise-owl-tab-16.svg)
-simplifies the frame and face for 16 px. The toolbar, native menu and
+uses just the face at 16 px. The toolbar, native menu and
 offline pages share the [16, 32 and 128px exports](public/icons).
 
 The [artwork ledger](dev/artwork/import-manifest.json) records the original
@@ -28,7 +28,7 @@ and Public Suffix List data.
 The [lake illustration](docs/assets/lake.webp) was created with OpenAI ImageGen
 and encoded as WebP. The [social preview](docs/assets/tabsensei.jpg) uses
 the same illustration, the extension icon and the page typography. The
-[cleanup result](docs/assets/result.png) shows the packaged 0.2.0 interface.
+[cleanup result](docs/assets/result.png) shows the packaged 0.2.1 interface.
 These files are only used by the website.
 
 The Latin variable fonts come from Fontsource 5.3.1. Both

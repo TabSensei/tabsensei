@@ -20,19 +20,19 @@
     },
     {
       "source": "dev/artwork/masters/wise-owl.svg",
-      "method": "Full browser tab frame around the Wise Owl",
+      "method": "Enlarged owl with a rust beak and simplified tab frame for 32 and 128 px",
       "destination": "dev/artwork/masters/wise-owl-tab.svg",
-      "bytes": 1757,
-      "sha256": "b5b14ee42a8dc9d4b1bbb1823d48d730c90658b1ce73089be12a60b3c622ac77",
+      "bytes": 1324,
+      "sha256": "a7163a72d9d6198d42083809af33323297001a3b009ab68b4d37bfe55f67cf20",
       "width": 1024,
       "height": 1024
     },
     {
       "source": "dev/artwork/masters/wise-owl-tab.svg",
-      "method": "Simplified frame and larger eyes for 16 px",
+      "method": "Frameless face with wider eye spacing and a larger beak for 16 px",
       "destination": "dev/artwork/masters/wise-owl-tab-16.svg",
-      "bytes": 1385,
-      "sha256": "66812655f74cacf45dddc3365305f789af55871d9918071fcf868f0d193a8a0e",
+      "bytes": 919,
+      "sha256": "9a03ccd57e66725861d3ca60cee5c2eeb762cd023b2eae48a82df4261db62f7d",
       "width": 1024,
       "height": 1024
     },
@@ -40,8 +40,8 @@
       "source": "dev/artwork/masters/wise-owl-tab-16.svg",
       "method": "export-colored.sh",
       "destination": "public/icons/icon-16.png",
-      "bytes": 696,
-      "sha256": "554960d1e9769e42309ce61abe0474ad2b13c069df4d78ace7df6be4079249a2",
+      "bytes": 694,
+      "sha256": "2868c38dc8eba7c246dd16a99bc6bb402bb4c72c37ffe349dcebbfea3c2f688e",
       "width": 16,
       "height": 16
     },
@@ -49,8 +49,8 @@
       "source": "dev/artwork/masters/wise-owl-tab.svg",
       "method": "export-colored.sh",
       "destination": "public/icons/icon-32.png",
-      "bytes": 1522,
-      "sha256": "a90c14331b1a330b42310adf33f029d65c82db2477e5cd5d92e3aafcee43b6fe",
+      "bytes": 1439,
+      "sha256": "0dc133781add36cfdfa025f80ffb8e42ecf7f2354f7f6fd6ff0b8dc45c6eb629",
       "width": 32,
       "height": 32
     },
@@ -58,8 +58,8 @@
       "source": "dev/artwork/masters/wise-owl-tab.svg",
       "method": "export-colored.sh",
       "destination": "public/icons/icon-128.png",
-      "bytes": 5147,
-      "sha256": "2addd016905b741baa7f41cc9f5e60c9b425d174e91b8a72a95f152d1e70b1e9",
+      "bytes": 5142,
+      "sha256": "2de1228c45425ae24a8adaed868b3f5ddb3de1349a7034880ed39b33b1dfd8ae",
       "width": 128,
       "height": 128
     }

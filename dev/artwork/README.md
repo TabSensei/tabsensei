@@ -1,18 +1,18 @@
 # TabSensei artwork
 
-The toolbar, native menu, Help and privacy pages share the Wise Owl in a
-browser tab. The [full frame](masters/wise-owl-tab.svg) keeps the tab title
-line and close mark at 32 and 128 px. The [16 px master](masters/wise-owl-tab-16.svg)
-omits those details and the brows, enlarging the owl and eyes for legibility.
-Both use teal (#044555), ivory (#FFF0DF) and amber (#F59E0B), with transparent
-corners.
+The toolbar, native menu, Help and privacy pages share the Wise Owl.
+The [framed owl](masters/wise-owl-tab.svg) keeps the tab title line and close
+mark at 32 and 128 px. The [16 px master](masters/wise-owl-tab-16.svg) fills
+the tile with the face, spaces the eyes farther apart and enlarges the beak.
+Both use deep teal (#064B50), ivory (#FDF9EF) and rust (#C15025), with
+transparent corners.
 
 The 128 px store icon uses a 96 px drawing with 16 transparent pixels on
 every edge. The export script adds the margin before rasterization. The popup,
 Help and privacy pages scale the padded image to fill their logo slots.
-The 16 and 32 px icons keep the full frame without extra margins.
+The 16 and 32 px icons fill the canvas without extra margins.
 
-The [standalone owl](masters/wise-owl.svg) is the basis for both frames.
+The [standalone owl](masters/wise-owl.svg) is the basis for both drawings.
 The original concept was developed with ImageGen. The [artwork ledger](import-manifest.json)
 records hashes for the three SVGs, their PNG exports and the [original MIT notice](upstream/LICENSE.txt).
 The release includes the notice as `licenses/artwork-source.txt`.
