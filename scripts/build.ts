@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path';
 const resources: readonly (readonly [string, string])[] = [
   ['manifest.json', 'manifest.json'],
   ['LICENSE', 'LICENSE'],
-  ...['popup.html', 'popup.css', 'help.html', 'help.css', 'privacy.html'].map(name => [`src/ui/${name}`, `ui/${name}`] as const),
+  ...['theme.css', 'popup.html', 'popup.css', 'help.html', 'help.css', 'privacy.html'].map(name => [`src/ui/${name}`, `ui/${name}`] as const),
   ...['icon-16.png', 'icon-32.png', 'icon-128.png']
     .map(name => [`public/icons/${name}`, `icons/${name}`] as const),
   ['dev/artwork/upstream/LICENSE.txt', 'licenses/artwork-source.txt'],

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "minimum_chrome_version": "123",
   "name": "TabSensei",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Review duplicates or close tabs by site, group or position. Right-click for instant cleanup. Pinned tabs stay open.",
   "permissions": ["tabs", "contextMenus", "storage", "alarms"],
   "icons": {

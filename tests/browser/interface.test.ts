@@ -77,6 +77,24 @@ for (const directory of ['dist', 'release/extracted']) {
       assert.deepEqual(bounds, [128, 128, 16, 16, 112, 112], '16px transparent store icon margins');
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
       assert.ok(await page.locator('main').evaluate(el => el.scrollHeight <= el.clientHeight));
+      // Keep a common reading surface across the three offline popup screens.
+      const surfaces = new Set<string>();
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+        const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+        const paper = await background();
+        surfaces.add(paper);
+        assert.notEqual(paper, 'rgba(0, 0, 0, 0)');
+        assert.equal(await page.locator('.command').first().evaluate(el =>
+          getComputedStyle(el.lastElementChild!).transitionDuration), '0s');
+        for (const file of ['popup-help', 'popup-privacy', 'popup']) {
+          await page.goto(`chrome-extension://${id}/ui/${file}.html`);
+          assert.equal(await background(), paper);
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+        }
+      }
+      assert.equal(surfaces.size, 2, 'Light and dark themes have distinct backgrounds');
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
       // Exercise the wrapped Linux hint even on hosts with narrower system fonts.
       const hint = page.locator('#description small');
       await hint.evaluate(el => { el.style.maxWidth = '60%'; });
