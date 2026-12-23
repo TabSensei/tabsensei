@@ -1,5 +1,10 @@
 # TabSensei changelog
 
+## 0.2.1 (Unreleased)
+
+- The toolbar, Help and Privacy pages now share the same colors and typography in light and dark modes.
+- A simpler owl icon makes TabSensei easier to spot at small sizes.
+
 ## 0.2.0
 
 - **Reopen last cleanup** brings eligible web pages back in their original window for five minutes after a toolbar or right-click cleanup. It cannot restore unsaved edits or page history.

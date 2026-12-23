@@ -7,7 +7,7 @@ import { filesUnder, packageExtension, releasePath } from '../../scripts/package
 
 const expected = [
   'LICENSE', 'THIRD_PARTY_NOTICES.md', 'background.js', 'licenses/tldts-core.txt', 'licenses/tldts.txt',
-  'manifest.json', 'licenses/lucide.txt', 'ui/popup.js', 'ui/popup.css', 'ui/guide.js', 'ui/popup-help.html', 'ui/help.css', 'ui/help.html', 'ui/popup.html', 'ui/popup-privacy.html', 'ui/privacy.html',
+  'manifest.json', 'licenses/lucide.txt', 'ui/popup.js', 'ui/theme.css', 'ui/popup.css', 'ui/guide.js', 'ui/popup-help.html', 'ui/help.css', 'ui/help.html', 'ui/popup.html', 'ui/popup-privacy.html', 'ui/privacy.html',
   'vendor/PSL-LICENSE.txt', 'vendor/PSL-NOTICE.txt',
   'icons/icon-16.png', 'icons/icon-32.png', 'icons/icon-128.png',
   'licenses/artwork-source.txt',

@@ -1,0 +1,39 @@
+/* Website palette, with local typefaces so the extension stays offline. */
+:root {
+  color-scheme: light dark;
+  font: 16px/1.5 system-ui, sans-serif;
+  --paper: light-dark(#fdf9ef, #0c2426);
+  --ink: light-dark(#102f31, #faf6ea);
+  --muted: light-dark(#40575a, #b7ccca);
+  --brand: light-dark(#064b50, #96e2d2);
+  --brand-hover: light-dark(#073739, #b4f0e4);
+  --rust: light-dark(#b74821, #ffad83);
+  --line: light-dark(#153d3929, #e6fff333);
+  --wash: light-dark(#e3eee6, #1a4040);
+  --subtle: light-dark(#f1efe3, #143032);
+  --good: light-dark(#10634f, #8fe2c5);
+  --warn: light-dark(#9c3819, #ffb791);
+  --display: Georgia, 'Times New Roman', serif;
+}
+body { font: inherit; margin: 0; background: var(--paper); color: var(--ink); overflow-wrap: anywhere; }
+.brand { display: flex; align-items: center; gap: 9px; font-weight: 780; letter-spacing: -.05em; }
+/* Fill the logo slot with the 96px artwork inside the 128px store icon. */
+.brand img { transform: scale(calc(128 / 96)); flex: none; }
+a { color: var(--brand); text-underline-offset: 3px; }
+a:hover { color: var(--brand-hover); }
+:focus-visible { outline: 3px solid var(--rust); outline-offset: 2px; }
+.keys { display: flex; gap: 5px; }
+.keys kbd {
+  background: var(--paper); color: var(--ink); border: 1px solid var(--line);
+  border-bottom-width: 2px; border-radius: 6px; padding: 2px 7px; font: 550 .84rem system-ui;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .primary, .command, .choice, a { transition: background-color 120ms, color 120ms; }
+  .command:focus-visible, .choice:focus-within { transition: none; }
+  .command > svg:last-child { transition: transform 120ms; }
+  .command:enabled:hover > svg:last-child { transform: translateX(2px); }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  .primary { border: 1px solid ButtonText; }
+}
