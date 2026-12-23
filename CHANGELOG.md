@@ -1,6 +1,6 @@
 # TabSensei changelog
 
-## 0.2.0 (Unreleased)
+## 0.2.0
 
 - **Reopen last cleanup** brings eligible web pages back in their original window for five minutes after a toolbar or right-click cleanup. It cannot restore unsaved edits or page history.
 - **Forget now** immediately clears the recovery list. Incognito pages, internal pages and URLs with embedded credentials are excluded from recovery.
