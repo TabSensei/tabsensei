@@ -55,7 +55,7 @@ header {
 }
 .brand { font-size: 26px; letter-spacing: -.058em; font-weight: 800; gap: 6px }
 .brand img { margin-left: -6px }
-nav { gap: clamp(25px, 3vw, 58px); position: absolute; left: 50%; transform: translateX(-50%); white-space: nowrap }
+nav { gap: clamp(20px, 2.5vw, 42px); white-space: nowrap }
 nav a, footer a, .repo { font-size: 15px; font-weight: 600; transition: color .2s }
 nav a:hover, footer a:hover, .repo:hover { color: var(--rust) }
 .actions { gap: 22px }
@@ -295,7 +295,7 @@ footer .brand { margin-right: auto }
   .menu[aria-expanded=true] span:first-child { transform: translateY(4px) rotate(45deg) }
   .menu[aria-expanded=true] span:last-child { transform: translateY(-4px) rotate(-45deg) }
   header { min-height: 78px; width: 91% }
-  nav { top: 100%; justify-content: center; gap: 4vw }
+  nav { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); justify-content: center; gap: 3vw }
   nav a { font-size: 14px }
   header:has(.menu:not([hidden])) nav {
     display: none;
@@ -388,6 +388,7 @@ footer .brand { margin-right: auto }
   .intro { top: 45% }
 }
 @media (max-width: 375px) {
+  header:has(.menu[hidden]) nav a { font-size: 12px }
   .button { padding-inline: 12px; font-size: 14px }
   .actions svg, .row .label svg { display: none }
   .intro > p { font-size: 16px }

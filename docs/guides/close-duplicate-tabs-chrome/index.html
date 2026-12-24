@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How to close duplicate tabs in Chrome | TabSensei</title>
+  <meta name="description" content="Find duplicate tabs with Chrome’s Tab Search or review all copies in one window with TabSensei. See which copy stays open and how to keep a second one.">
+  <link rel="canonical" href="https://tabsensei.github.io/tabsensei/guides/close-duplicate-tabs-chrome/">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="How to close duplicate tabs in Chrome | TabSensei">
+  <meta property="og:description" content="Find duplicate tabs with Chrome’s Tab Search or review all copies in one window with TabSensei. See which copy stays open and how to keep a second one.">
+  <meta property="og:url" content="https://tabsensei.github.io/tabsensei/guides/close-duplicate-tabs-chrome/">
+  <meta property="og:image" content="https://tabsensei.github.io/tabsensei/assets/tabsensei.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="../../assets/owl.png">
+  <link rel="stylesheet" href="../../site.css">
+  <link rel="stylesheet" href="../guides.css">
+  <script defer src="../../demo.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="chrome" viewBox="0 0 32 32">
+      <circle cx="16" cy="16" r="16" fill="#fff"/>
+      <path fill="#e94235" d="M3 9a14.8 14.8 0 0 1 26 0H16a7 7 0 0 0-6.2 10.4Z"/>
+      <path fill="#34a853" d="M3 9a14.8 14.8 0 0 0 13 21.8l6.1-11.3A7 7 0 0 1 10 19.6Z"/>
+      <path fill="#fbbc04" d="M29 9a14.8 14.8 0 0 1-13 21.8l6.1-11.3A7 7 0 0 0 16 9Z"/>
+      <circle fill="#4285f4" stroke="#fff" stroke-width="1.6" cx="16" cy="16" r="6.8"/>
+    </symbol>
+    <symbol id="doc" viewBox="0 0 24 24">
+      <path fill="#4285f4" d="M5 1h10l6 6v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2"/>
+      <path fill="#b6d2ff" d="M15 1v6h6"/><path stroke="white" stroke-width="1.5" d="M7 11h10M7 14h10M7 17h7"/>
+    </symbol>
+    <symbol id="film" viewBox="0 0 24 24"><rect fill="#f00" width="24" height="17" y="3.5" rx="5"/><path fill="white" d="M10 8v8l6-4Z"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24">
+      <path fill="#4285f4" d="M0 7v12q0 2 2 2h3V10Z"/><path fill="#34a853" d="M24 7v12q0 2-2 2h-3V10Z"/>
+      <path fill="#ea4335" d="M0 8V5q.5-4 4-2l8 6 8-6q3.5-2 4 2v3l-12 9Z"/><path fill="#c5221f" d="M0 8V5q.5-4 4-2l1 1v7.8Z"/><path fill="#fbbc04" d="M24 8V5q-.5-4-4-2l-1 1v7.8Z"/>
+    </symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M5 3h14M8 3v7l-4 5h16l-4-5V3M12 15v7"/></symbol>
+  </svg>
+  <header class="wrap">
+    <a href="../../" class="brand"><img width="50" height="50" src="../../assets/owl.png" alt="">TabSensei</a>
+    <a class="button small" href="https://chromewebstore.google.com/detail/tabsensei/pflgpnmcknpclahcengplcbnghjajacj?utm_source=tabsensei_site&amp;utm_medium=referral&amp;utm_campaign=guide_duplicates&amp;utm_content=header">Add to Chrome <svg class="line" aria-hidden="true"><use href="#external"/></svg></a>
+  </header>
+  <main id="main">
+    <nav aria-label="Breadcrumb" class="wrap">
+      <a href="../../">Home</a> <span aria-hidden="true">/</span> <a href="../">Guides</a> <span aria-hidden="true">/</span> <span aria-current="page">Duplicate tabs</span>
+    </nav>
+    <article>
+      <div class="wrap opening">
+        <div>
+          <h1>How to close <em>duplicate tabs</em> in Chrome</h1>
+          <p>If you know which page you opened twice, search for its title in Chrome. To find repeats across a whole window, use <strong>Duplicates in This Window</strong> in TabSensei.</p>
+          <a class="jump" href="#practice" hidden>Try the demo <span aria-hidden="true">↓</span></a>
+        </div>
+        <figure>
+          <img src="../../assets/review.png" width="880" height="1116" alt="TabSensei duplicate review with tab 6 unchecked and tabs 7 and 8 selected to close.">
+          <figcaption>Here, a second copy of Meeting Notes stays open because tab 6 is unchecked.</figcaption>
+        </figure>
+      </div>
+      <div class="wrap methods">
+        <section>
+          <p class="kicker">Without an extension</p>
+          <h2>Find a copy by title</h2>
+          <ol>
+            <li>Open <strong>Tab Search</strong> in Chrome’s tab strip. You can also press <kbd>Ctrl + Shift + A</kbd> on Windows or Linux, or <kbd>⌘ + Shift + A</kbd> on Mac.</li>
+            <li>Type a distinctive part of the title, such as “Meeting Notes”. Compare the matching open tabs. Two documents can share a title, so open each one if you’re unsure.</li>
+            <li>Use the <strong>×</strong> next to the extra result. Check for unsaved edits before closing a second copy of a form or draft.</li>
+          </ol>
+          <a class="more" href="https://support.google.com/chrome/answer/2391819?hl=en">Chrome’s guide to managing tabs</a>
+        </section>
+        <section>
+          <p class="kicker">With TabSensei · Desktop Chrome</p>
+          <h2>Review every duplicate in a window</h2>
+          <ol>
+            <li>Activate the copy you want to keep, then click the TabSensei owl in the Chrome toolbar.</li>
+            <li>Choose <strong>Duplicates in This Window</strong>. Each group shows the copy that stays open and the extra copies selected to close.</li>
+            <li>Uncheck any extra copy you still need. Check the number on the <strong>Close</strong> button, then click it.</li>
+          </ol>
+          <a class="button small" href="https://chromewebstore.google.com/detail/tabsensei/pflgpnmcknpclahcengplcbnghjajacj?utm_source=tabsensei_site&amp;utm_medium=referral&amp;utm_campaign=guide_duplicates&amp;utm_content=steps"><svg aria-hidden="true"><use href="#chrome"/></svg>Add to Chrome</a>
+        </section>
+      </div>
+      <section id="practice" aria-labelledby="exercise" hidden>
+        <div class="wrap exercise">
+          <div>
+            <p class="kicker">Interactive demo</p>
+            <h2 id="exercise">Keep a second copy</h2>
+            <p>You have two copies each of Meeting Notes and YouTube. Uncheck the extra Meeting Notes tab, then choose <strong>Close 1 tab</strong>. Both notes stay open and only one video remains.</p>
+            <p class="note">Sample tabs only. Your browser stays untouched.</p>
+          </div>
+          <div class="sim" data-command="duplicates">
+            <div class="sim-top"><span class="lights" aria-hidden="true"></span>Sample window<button id="reset">Reset <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v6h6M3 11a9 9 0 1 1 2 7"/></svg></button></div>
+            <div id="rows"></div>
+            <div class="sim-bottom"><span role="status" id="count"></span><button class="button small" id="apply">Close tabs</button></div>
+            <div class="demo-install" hidden>
+              <span>Try it on your tabs</span>
+              <a class="button small" href="https://chromewebstore.google.com/detail/tabsensei/pflgpnmcknpclahcengplcbnghjajacj?utm_source=tabsensei_site&amp;utm_medium=referral&amp;utm_campaign=guide_duplicates&amp;utm_content=demo_complete"><svg aria-hidden="true"><use href="#chrome"/></svg>Add to Chrome</a>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="reading">
+        <h2>How to undo a cleanup</h2>
+        <p>In the same window, open TabSensei and choose <strong>Reopen last cleanup</strong> within five minutes. It reopens eligible web pages from the most recent cleanup. Closing the window or restarting Chrome ends recovery. Incognito tabs, unsaved edits, tab groups and page history can’t be recovered this way.</p>
+        <p>For a tab you closed yourself in Chrome, press <kbd>Ctrl + Shift + T</kbd> on Windows or Linux, or <kbd>⌘ + Shift + T</kbd> on Mac.</p>
+        <h2>Common questions</h2>
+        <details>
+          <summary>Which copy stays open?</summary>
+          <p>TabSensei keeps the active unpinned copy, or the leftmost unpinned copy if none of the copies is active. Pinned copies stay open too. To keep a pinned copy and remove its unpinned duplicates, start on the pinned tab and use <strong>Duplicates of This Page</strong>.</p>
+        </details>
+        <details>
+          <summary>Why are two similar pages still open?</summary>
+          <p>TabSensei compares web addresses. A query like <code>?page=2</code> or a different section like <code>#budget</code> keeps pages distinct. A trailing slash alone usually makes no difference.</p>
+        </details>
+        <details>
+          <summary>Can I clean up just one repeated page?</summary>
+          <p>Yes. Open the page you want to keep and choose <strong>Duplicates of This Page</strong> from the toolbar. Other repeated pages in this window stay untouched.</p>
+        </details>
+      </section>
+    </article>
+    <section class="wrap related">
+      <h2>More Chrome guides</h2>
+      <ul class="guide-list">
+        <li><a href="../close-all-tabs-except-selected/"><span aria-hidden="true">02</span>How to close all tabs except selected tabs in Chrome<svg class="line" aria-hidden="true"><use href="#arrow"/></svg></a></li>
+        <li><a href="../close-tabs-same-website/"><span aria-hidden="true">03</span>How to close other tabs from the same website in Chrome<svg class="line" aria-hidden="true"><use href="#arrow"/></svg></a></li>
+      </ul>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="../../" class="brand"><img width="50" height="50" src="../../assets/owl.png" alt="">TabSensei</a>
+    <a href="../../guides/">Guides</a>
+    <a href="../../privacy/">Privacy</a>
+    <a href="https://github.com/TabSensei/tabsensei">GitHub</a>
+  </footer>
+</body>
+</html>

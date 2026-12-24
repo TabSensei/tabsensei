@@ -1,0 +1,120 @@
+/* The guides share the homepage's type, palette and sample window. */
+header.wrap { border-bottom: 1px solid var(--rule) }
+nav.wrap {
+  position: static;
+  transform: none;
+  gap: 10px;
+  padding-block: 22px;
+  justify-content: flex-start;
+  white-space: normal;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 14px;
+}
+nav.wrap a { font-size: inherit; color: var(--deep) }
+nav.wrap a:hover, .more:hover, .jump:hover { color: var(--rust) }
+h1 { font-size: clamp(52px, 5.6vw, 80px); line-height: 1.02 }
+h1 em { color: var(--deep) }
+h2 { font-size: clamp(35px, 3.4vw, 48px); line-height: 1.08 }
+.cover {
+  background: linear-gradient(var(--paper), transparent 70%), center 70% / cover url(../assets/lake.webp);
+  padding: clamp(30px, 5vw, 72px) 0 clamp(130px, 15vw, 230px);
+  text-align: center;
+}
+.cover p, .opening p, .exercise p:not([class]) {
+  margin: 22px 0;
+  color: var(--muted);
+  font-size: clamp(18px, 1.5vw, 21px);
+}
+.cover p { margin-inline: auto; max-width: 48ch; text-wrap: balance }
+.directory, .related { max-width: 960px; padding-block: clamp(40px, 6vw, 80px) }
+.guide-list { margin: 0; padding: 0; list-style: none }
+.guide-list a {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 3vw, 40px);
+  padding: 26px 0;
+  font: 510 clamp(25px, 2.5vw, 34px)/1.15 Newsreader, Georgia, serif;
+  letter-spacing: -.03em;
+  border-bottom: 1px solid var(--rule);
+}
+.guide-list a:hover { color: var(--rust) }
+.guide-list span { color: var(--rust); font-size: .76em; font-style: italic }
+.guide-list svg { margin-left: auto; color: var(--deep) }
+.opening, .methods, .exercise {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8%;
+  align-items: center;
+  padding-block: clamp(60px, 7vw, 100px);
+}
+.opening { grid-template-columns: 53% 39%; padding-top: 32px }
+.opening p { max-width: 45ch }
+.jump, .more { color: var(--deep); font-weight: 680; text-decoration: underline; text-underline-offset: 4px }
+.jump span { display: inline-block; margin-left: 5px }
+figure { margin: 0; position: relative; text-align: center; isolation: isolate }
+figure::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  width: 110%;
+  aspect-ratio: 1;
+  left: -5%;
+  top: 43%;
+  transform: translateY(-50%);
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, transparent 0 12px, #27645724 12px 13px);
+}
+figure img { width: min(87%, 362px); height: auto; border-radius: 16px; box-shadow: 0 16px 44px #07312d24, 0 1px 4px #07312d26 }
+figcaption { max-width: 42ch; margin: 18px auto 0; font-size: 14px; color: var(--muted) }
+.methods { align-items: start; border-top: 1px solid var(--rule) }
+.methods ol { margin: 24px 0; padding: 0; list-style: none; counter-reset: step }
+.methods li, .reading > p { font-size: 18px; line-height: 1.65; color: var(--muted) }
+.methods li { position: relative; padding-left: 42px; counter-increment: step; margin-bottom: 18px }
+.methods li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 1px;
+  width: 28px;
+  text-align: center;
+  font: 660 15px/28px 'DM Sans', sans-serif;
+  color: var(--deep);
+  border-radius: 50%;
+  background: #dfefe6;
+}
+strong { font-weight: 670; color: var(--ink) }
+code, kbd { font-size: .89em; overflow-wrap: anywhere }
+kbd { white-space: nowrap; border: 1px solid var(--rule); border-radius: 5px; padding: 1px 4px; background: #fffeFA }
+#practice { background: #edf1e8 }
+.exercise { grid-template-columns: 42% 50% }
+.reading { width: min(90%, 730px); margin: clamp(48px, 7vw, 100px) auto 0 }
+.reading > p { margin-top: 16px }
+.reading h2 + details { margin-top: 24px }
+.reading p + h2 { margin-top: 58px }
+.reading details p { max-width: none }
+.related h2 { font-size: 30px; margin-bottom: 10px }
+.related .guide-list a { font: 600 18px/1.4 'DM Sans', sans-serif; letter-spacing: -.01em; padding: 18px 0 }
+footer.wrap { border-top: 1px solid var(--rule) }
+@media (max-width: 880px) {
+  .opening, .methods, .exercise { grid-template-columns: 1fr; gap: 42px; max-width: 590px }
+  figure { width: min(100%, 400px); margin: auto }
+  .cover {
+    background: linear-gradient(var(--paper) 10%, transparent 40%) center bottom / 100% 50vw no-repeat,
+      url(../assets/lake.webp) center bottom / 100% auto no-repeat;
+    padding-bottom: 34vw;
+  }
+  .cover p { margin-bottom: 0 }
+}
+@media (max-width: 640px) {
+  header.wrap .button { padding: 8px 12px; min-height: 40px; font-size: 13px }
+  header.wrap .button svg { display: none }
+  nav.wrap { font-size: 13px; gap: 7px }
+  h1 { font-size: clamp(40px, 10vw, 54px) }
+  .opening { padding-top: 16px }
+  .methods li, .reading > p, .reading details p { font-size: 16px }
+  .methods li { padding-left: 36px }
+  .methods li::before { width: 24px; line-height: 24px; font-size: 14px }
+  .reading summary { font-size: 18px }
+  footer.wrap .brand { width: 100%; justify-content: center }
+}
