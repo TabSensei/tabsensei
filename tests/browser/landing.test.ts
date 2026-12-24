@@ -16,6 +16,17 @@ test('the landing page works offline and the sample cleanup is reversible', asyn
   });
   page.on('requestfailed', request => errors.push(request.url()));
   await page.goto(landing.href);
+  const links = await page.getByRole('link', { name: 'Add to Chrome', includeHidden: true })
+    .evaluateAll(anchors => anchors.map(a => (a as HTMLAnchorElement).href));
+  assert.deepEqual(links.map(href => {
+    const url = new URL(href);
+    assert.equal(url.origin + url.pathname, 'https://chromewebstore.google.com/detail/tabsensei/pflgpnmcknpclahcengplcbnghjajacj');
+    const placement = url.searchParams.get('utm_content');
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      utm_source: 'tabsensei_site', utm_medium: 'referral', utm_campaign: 'website', utm_content: placement,
+    });
+    return placement;
+  }), ['header', 'hero', 'faq', 'footer']);
   await page.evaluate(() => document.fonts.ready);
   for (const width of [1440, 880, 390, 320]) {
     await page.setViewportSize({width, height: 800});
