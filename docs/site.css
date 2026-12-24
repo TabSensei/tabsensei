@@ -192,6 +192,17 @@ fieldset label:hover, fieldset label:has(:checked) { background: #dfefe6; border
   font-size: 15px;
 }
 .sim-bottom { border-top: 1px solid var(--rule); padding: 18px 24px; gap: 8px }
+.demo-install {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 18px 24px;
+  background: #dfefe6;
+  font-weight: 650;
+}
+.demo-install svg { width: 21px; height: 21px }
 #count { font-size: 15px; font-weight: 580 }
 button:disabled { opacity: .55; cursor: default }
 
@@ -361,6 +372,8 @@ footer .brand { margin-right: auto }
   .row svg { height: 18px; width: 18px }
   .sim-top, .sim-bottom { padding: 12px 17px }
   .sim-bottom .button { font-size: 14px; padding: 8px 14px; min-height: 41px }
+  .demo-install { flex-direction: column; padding: 16px 17px }
+  .demo-install .button { width: 100% }
   #count { font-size: 13px }
   .tour { min-height: auto }
   summary { font-size: 18px; gap: 12px; padding-block: 20px }
@@ -381,6 +394,8 @@ footer .brand { margin-right: auto }
 
   .intro .aside { font-size: 12px }
   .row { gap: 6px; padding-inline: 6px }
+  .sim-bottom { padding-inline: 10px }
+  .sim-bottom .button { padding-inline: 10px; font-size: 13px }
   .brand { font-size: 19px }
 }
 @media (prefers-reduced-motion: no-preference) {

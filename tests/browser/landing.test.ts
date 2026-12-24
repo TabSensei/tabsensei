@@ -26,7 +26,7 @@ test('the landing page works offline and the sample cleanup is reversible', asyn
       utm_source: 'tabsensei_site', utm_medium: 'referral', utm_campaign: 'website', utm_content: placement,
     });
     return placement;
-  }), ['header', 'hero', 'faq', 'footer']);
+  }), ['header', 'hero', 'demo_complete', 'faq', 'footer']);
   await page.evaluate(() => document.fonts.ready);
   for (const width of [1440, 880, 390, 320]) {
     await page.setViewportSize({width, height: 800});
@@ -40,6 +40,8 @@ test('the landing page works offline and the sample cleanup is reversible', asyn
   await page.getByRole('link', {name: 'Live demo'}).click();
   assert.equal(new URL(page.url()).hash, '#demo');
   const action = page.locator('#apply');
+  const install = page.locator('#demo').getByRole('link', { name: 'Add to Chrome' });
+  assert.ok(await install.isHidden());
   assert.equal(await action.innerText(), 'Close 2 tabs');
   const boxes = page.getByRole('checkbox');
   await boxes.first().uncheck();
@@ -49,17 +51,33 @@ test('the landing page works offline and the sample cleanup is reversible', asyn
   assert.equal(await action.innerText(), 'Close 1 tab');
   await action.click();
   assert.equal(await page.locator('.row').count(), 5);
+  assert.ok(await install.isVisible());
+  await page.keyboard.press('Tab');
+  assert.ok(await install.evaluate(link => link === document.activeElement));
   await page.getByRole('button', { name: 'Reopen last cleanup' }).click();
+  assert.ok(await install.isHidden());
   assert.equal(await page.locator('.row').count(), 6);
   await page.getByText('Tabs to the right', { exact: true }).click();
   assert.equal(await boxes.count(), 4);
   await action.click();
   assert.equal(await page.locator('.row').count(), 2);
+  assert.ok(await install.isVisible());
   assert.match(await page.locator('#rows').innerText(), /Pinned[\s\S]*Current tab/);
   await page.getByText('Same website', { exact: true }).click();
+  assert.ok(await install.isHidden());
   assert.equal(await boxes.count(), 2);
   assert.match(await boxes.last().getAttribute('aria-label') ?? '', /Project Plan/);
+  await action.click();
+  assert.ok(await install.isVisible());
+  for (const width of [320, 390, 880, 881, 1440]) {
+    await page.setViewportSize({width, height: 800});
+    assert.ok(await install.evaluate(link => {
+      const rect = link.getBoundingClientRect();
+      return rect.left >= 0 && rect.right <= innerWidth && rect.height >= 44;
+    }));
+  }
   await page.getByRole('button', { name: 'Reset' }).click();
+  assert.ok(await install.isHidden());
   assert.equal(await page.locator('.row').count(), 6);
   await page.getByText('Review before closing', { exact: false }).click();
   assert.ok(await page.locator('img[src="assets/review.png"]').isVisible());

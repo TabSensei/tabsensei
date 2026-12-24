@@ -43,10 +43,17 @@ const filters = {
 const rows = document.querySelector('#rows');
 const filtersField = document.querySelector('fieldset');
 const apply = document.querySelector('#apply');
+const demoInstall = document.querySelector('.demo-install');
 const count = document.querySelector('#count');
 const checked = () => [...rows.querySelectorAll('input:checked')];
 const quantity = n => n + (n === 1 ? ' tab' : ' tabs');
 let closed = false;
+
+function setClosed(value) {
+  closed = value;
+  apply.classList.toggle('outline', closed);
+  demoInstall.hidden = !closed;
+}
 
 function updateCount() {
   const n = checked().length;
@@ -56,7 +63,7 @@ function updateCount() {
 }
 
 function preview() {
-  closed = false;
+  setClosed(false);
   const matches = filters[filtersField.querySelector(':checked').value];
   rows.replaceChildren();
   samples.forEach((tab, index) => {
@@ -112,9 +119,9 @@ apply.addEventListener('click', () => {
     note.textContent = 'Your pinned and current tabs stayed open. Try reopening the tabs you just closed.';
     rows.append(note);
   }
-  closed = true;
   count.textContent = 'Closed ' + quantity(selection.length);
   apply.textContent = 'Reopen last cleanup';
+  setClosed(true);
 });
 filtersField.addEventListener('change', preview);
 document.querySelector('#reset').addEventListener('click', () => {
