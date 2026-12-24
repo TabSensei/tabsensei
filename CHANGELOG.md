@@ -1,6 +1,6 @@
 # TabSensei changelog
 
-## 0.2.1 (Unreleased)
+## 0.2.1
 
 - The toolbar, Help and Privacy pages now share the same colors and typography in light and dark modes.
 - A simpler owl icon makes TabSensei easier to spot at small sizes.
