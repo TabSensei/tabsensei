@@ -86,6 +86,52 @@ test('the landing page works offline and the sample cleanup is reversible', asyn
   assert.deepEqual(errors, []);
 });
 
+test('the video loads on demand and returns to the same sample cleanup', async t => {
+  const browser = await chromium.launch({ channel: 'chromium' });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ offline: true, reducedMotion: 'reduce' });
+  const requests: string[] = [];
+  page.on('request', request => {
+    if (request.resourceType() === 'media') requests.push(request.url());
+  });
+  await page.goto(landing.href + '#demo');
+  const watch = page.getByRole('link', { name: /Watch the demo/ });
+  const dialog = page.getByRole('dialog', { name: 'TabSensei in 20 seconds' });
+  const video = page.locator('#demo-video video');
+  const movie = new URL('assets/demo.mp4', landing);
+  assert.ok((await stat(movie)).size > 0);
+  assert.equal(await watch.getAttribute('href'), 'assets/demo.mp4');
+  await watch.locator('img').evaluate((img: HTMLImageElement) => img.decode());
+  await page.getByRole('checkbox').first().uncheck();
+  assert.deepEqual(requests, []);
+  await watch.press('Enter');
+  assert.ok(await dialog.isVisible());
+  assert.equal(await video.getAttribute('src'), movie.href);
+  // Some Chromium builds ship without an H.264 decoder.
+  if (await video.evaluate((v: HTMLVideoElement) => v.canPlayType('video/mp4; codecs="avc1.640028"'))) {
+    await page.waitForFunction(() => (document.querySelector('video')?.currentTime ?? 0) > 0);
+    assert.equal(await video.evaluate((v: HTMLVideoElement) => v.duration), 20);
+  } else {
+    await dialog.getByRole('alert').waitFor();
+  }
+  for (const [width, height] of [[320, 568], [844, 390], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    const box = await dialog.boundingBox();
+    assert.ok(box && box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height);
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('video')?.hasAttribute('src'));
+  assert.ok(await video.evaluate((v: HTMLVideoElement) => v.paused));
+  assert.ok(await watch.evaluate(link => document.activeElement === link));
+  await watch.evaluate(link => link.setAttribute('href', 'assets/missing.mp4'));
+  await watch.click();
+  await dialog.getByRole('alert').waitFor();
+  assert.equal(await dialog.locator('#video-description').evaluate(el => getComputedStyle(el).clipPath), 'none');
+  await dialog.getByRole('button', { name: 'Close video' }).click();
+  assert.ok(await dialog.isHidden());
+  assert.equal(await page.locator('#apply').innerText(), 'Close 1 tab');
+});
+
 test('sharing metadata points to the local, correctly sized image', async t => {
   const browser = await chromium.launch({ channel: 'chromium' });
   t.after(() => browser.close());

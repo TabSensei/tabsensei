@@ -25,6 +25,31 @@ document.addEventListener('focusin', event => {
 });
 mobile.addEventListener('change', () => setMenu(false));
 
+// The link also plays the MP4 directly without JavaScript.
+const watch = document.querySelector('.watch');
+const player = document.querySelector('#demo-video');
+const video = player.querySelector('video');
+const videoError = player.querySelector('[role="alert"]');
+watch.addEventListener('click', event => {
+  if (!player.showModal || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  video.hidden = false;
+  videoError.hidden = true;
+  player.showModal();
+  video.poster = watch.querySelector('img').src;
+  video.src = watch.href;
+  // Native controls handle a blocked play request. Media errors show the text alternative.
+  video.play().catch(() => {});
+});
+video.addEventListener('error', () => {
+  video.hidden = true;
+  videoError.hidden = false;
+});
+player.addEventListener('close', () => {
+  video.removeAttribute('src');
+  video.load();
+});
+
 document.querySelector('#reset').addEventListener('click', () => {
   for (const tab of skyTabs) tab.hidden = false;
   refreshScene();

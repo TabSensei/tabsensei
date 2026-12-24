@@ -164,6 +164,29 @@ fieldset label {
 fieldset input { order: 1; width: 17px; height: 17px; margin: 0 0 0 auto; accent-color: var(--deep) }
 fieldset label:hover, fieldset label:has(:checked) { background: #dfefe6; border-color: #377274 }
 .note { gap: 7px; color: var(--muted); font-size: 14px }
+.watch { display: inline-flex; align-items: center; gap: 16px; margin-top: 24px; color: var(--deep); font-weight: 700 }
+.watch small { display: block; font-size: 14px; color: var(--muted); font-weight: 500 }
+.preview { position: relative; display: grid; place-items: center; overflow: hidden; border-radius: 10px }
+.preview img { object-fit: cover; object-position: bottom; transform: scale(1.12); transform-origin: 50% 60% }
+.preview svg { position: absolute; background: var(--deep); fill: white; border-radius: 50%; padding: 6px; width: 34px; height: 34px }
+.watch:hover { color: var(--rust) }
+.watch:hover svg { background: var(--rust) }
+html:has(#demo-video[open]) { overflow: hidden }
+#demo-video {
+  width: min(92vw, 720px, 100dvh - 96px);
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  background: var(--paper);
+  color: var(--ink);
+}
+#demo-video::backdrop { background: #071f21cc }
+#demo-video form { display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 6px 18px }
+#demo-video button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; outline-offset: -4px }
+#demo-video button:hover { background: var(--rule) }
+#demo-video video { display: block; width: 100%; height: auto; background: var(--deep); outline-offset: -4px }
+#demo-video p { padding: 0 18px 16px }
+#demo-video video:not([hidden]) ~ #video-description { position: absolute; top: 0; clip-path: inset(50%); width: 1px; height: 1px; padding: 0 }
 .sim {
   background: #fffeFA;
   box-shadow: 0 35px 80px -30px #07312d42, 0 6px 15px #07312d0a;
