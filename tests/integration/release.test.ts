@@ -54,6 +54,7 @@ test('a release uses the pinned commit, validates its ZIP and protects earlier c
   git('tag', '-a', 'v1.0.0', '-m', 'First');
   assert.throws(() => release('version', '0.9.9'));
   release('version', '1.1.0');
+  assert.equal(read('CHANGELOG.md'), '# TabSensei changelog\n\n## 1.1.0 (Unreleased)\n\n- TODO\n\n## 1.0.0\n\n- First\n');
   assert.equal(JSON.parse(read('package-lock.json')).packages[''].version, '1.1.0');
   write('CHANGELOG.md', read('CHANGELOG.md').replace('TODO', 'Second'));
   write('manifest.json', JSON.stringify({ ...manifest, version: '1.1.0', permissions: ['tabs', 'storage'] }));

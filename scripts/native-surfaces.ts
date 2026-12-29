@@ -27,37 +27,65 @@ try {
   let previous = await b.cdp.evaluate<{file:boolean;incognito:boolean}>(worker,'(async()=>({file:await new Promise(r=>chrome.extension.isAllowedFileSchemeAccess(r)),incognito:await new Promise(r=>chrome.extension.isAllowedIncognitoAccess(r))}))()');
   let workerTarget=b.worker.targetId;
   async function configure(fileAccess:boolean,incognitoAccess:boolean){
-    await b.cdp.evaluate(settingsSession,`new Promise(r=>chrome.developerPrivate.updateExtensionConfiguration({extensionId:${JSON.stringify(id)},fileAccess:${fileAccess},incognitoAccess:${incognitoAccess}},r))`);
+    await b.cdp.call(settingsSession, { extensionId: id, fileAccess, incognitoAccess }, options =>
+      new Promise<void>((resolve, reject) => {
+        const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
+        api.developerPrivate.updateExtensionConfiguration(options, () => {
+          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          else resolve();
+        });
+      }));
     const changed=previous.file!==fileAccess||previous.incognito!==incognitoAccess;
     const target=await poll(async()=>(await b.targets()).find(t=>t.url===b.worker.url&&(!changed||t.targetId!==workerTarget)));worker=await b.attach(target.targetId);workerTarget=target.targetId;
     previous={file:fileAccess,incognito:incognitoAccess};
-    await poll(async()=>{try{await b.cdp.evaluate(worker,`(async()=>{for(const item of ${JSON.stringify(MENU_ITEMS)})await chrome.contextMenus.update(item.id,{type:item.type||'normal'})})()`);return true}catch{return undefined}});
+    await poll(async () => {
+      try {
+        await b.cdp.call(worker, MENU_ITEMS, async items => {
+          for (const item of items) await chrome.contextMenus.update(item.id, { type: item.type ?? 'normal' });
+        });
+        return true;
+      } catch { return undefined; }
+    });
+  }
+  function seedTabs(url: string, incognito: boolean) {
+    return b.cdp.call(worker, { url, incognito }, async ({ url, incognito }) => {
+      const w = incognito
+        ? (await chrome.windows.getAll({ populate: true })).find(win => win.incognito)
+        : await chrome.windows.create({ url });
+      const windowId = w?.id;
+      const anchor = w?.tabs?.[0]?.id;
+      if (windowId === undefined || anchor === undefined) throw new Error('Missing fixture window or tab');
+      const pin = await chrome.tabs.create({ windowId, pinned: true, url, active: false });
+      const right = await chrome.tabs.create({ windowId, url, active: false });
+      if (incognito) await chrome.windows.update(windowId, { focused: true });
+      return { windowId, anchor, pin: pin.id!, right: right.id! };
+    });
+  }
+  function tabIds(id: number) {
+    return b.cdp.call(worker, id, async windowId => (await chrome.tabs.query({ windowId })).map(tab => tab.id));
   }
   for(const access of [false,true]){
     await configure(true,false);
-    const state=await b.cdp.evaluate<{windowId:number;anchor:number;pin:number;right:number}>(worker,`(async()=>{
-      const url=${JSON.stringify(pathToFileURL(join(folder,'fixture.html')).href)};const w=await chrome.windows.create({url});
-      const pin=await chrome.tabs.create({windowId:w.id,pinned:true,url,active:false});const right=await chrome.tabs.create({windowId:w.id,url,active:false});
-      return {windowId:w.id,anchor:w.tabs[0].id,pin:pin.id,right:right.id};})()`);
+    const state = await seedTabs(pathToFileURL(join(folder, 'fixture.html')).href, false);
     await configure(access,false);
-    await b.cdp.evaluate(worker,`chrome.windows.update(${state.windowId},{focused:true})`);
+    await b.cdp.call(worker, state.windowId, windowId => chrome.windows.update(windowId, { focused: true }));
     console.log(`SURFACE READY: file-${access?'on':'off'}. Inspect the native menu, run Close Tabs to the Right if present, then write {"hasMenu":boolean} to the decision file.`);
     const observed=await poll(async()=>{try{return JSON.parse(await readFile(decision,'utf8')) as {hasMenu:boolean}}catch{return undefined}},300000);await rm(decision);
-    const tabs=await b.cdp.evaluate<number[]>(worker,`(async()=>(await chrome.tabs.query({windowId:${state.windowId}})).map(t=>t.id))()`);
+    const tabs = await tabIds(state.windowId);
     assert.deepEqual(tabs,observed.hasMenu?[state.pin,state.anchor]:[state.pin,state.anchor,state.right]);
     results.push({surface:`file-${access?'on':'off'}`,...observed,tabs});
-    await b.cdp.evaluate(worker,`chrome.windows.remove(${state.windowId})`);
+    await b.cdp.call(worker, state.windowId, windowId => chrome.windows.remove(windowId));
   }
   await configure(false,false);
-  await b.cdp.evaluate(worker,`chrome.windows.create({incognito:true,url:${JSON.stringify(url)}})`);
+  await b.cdp.call(worker, url, url => chrome.windows.create({ incognito: true, url }));
   console.log('SURFACE READY: incognito-off. Inspect absence of Tab Cleanup, then write {"hasMenu":false} to the decision file.');
   const off=await poll(async()=>{try{return JSON.parse(await readFile(decision,'utf8')) as {hasMenu:boolean}}catch{return undefined}},300000);await rm(decision);assert.equal(off.hasMenu,false);
   results.push({surface:'incognito-off',...off});
   await configure(false,true);
-  const state=await b.cdp.evaluate<{windowId:number;anchor:number;pin:number;right:number}>(worker,`(async()=>{const w=(await chrome.windows.getAll({populate:true})).find(w=>w.incognito);const pin=await chrome.tabs.create({windowId:w.id,pinned:true,url:${JSON.stringify(url)},active:false});const right=await chrome.tabs.create({windowId:w.id,url:${JSON.stringify(url)},active:false});await chrome.windows.update(w.id,{focused:true});return {windowId:w.id,anchor:w.tabs[0].id,pin:pin.id,right:right.id};})()`);
+  const state = await seedTabs(url, true);
   console.log('SURFACE READY: incognito-on. Run native Close Tabs to the Right, then write {"hasMenu":true} to the decision file.');
   const on=await poll(async()=>{try{return JSON.parse(await readFile(decision,'utf8')) as {hasMenu:boolean}}catch{return undefined}},300000);await rm(decision);assert.equal(on.hasMenu,true);
-  assert.deepEqual(await b.cdp.evaluate(worker,`(async()=>(await chrome.tabs.query({windowId:${state.windowId}})).map(t=>t.id))()`),[state.pin,state.anchor]);
+  assert.deepEqual(await tabIds(state.windowId), [state.pin, state.anchor]);
   results.push({surface:'incognito-on',...on,retained:[state.pin,state.anchor]});
   await writeFile(`${output}/native-surfaces.json`,JSON.stringify({version:b.version,results,at:new Date().toISOString()},null,2));
   console.log('NATIVE SURFACES PASS');

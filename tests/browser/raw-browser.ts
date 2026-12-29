@@ -38,6 +38,20 @@ export class Protocol {
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
     return result.result.value;
   }
+  // The callback runs in the target and must be self-contained. Send fixture data by value.
+  async call<A, T>(sessionId: string, arg: A, fn: (arg: A) => T | Promise<T>): Promise<T> {
+    const { result: { objectId } } = await this.send<{ result: { objectId: string } }>(
+      'Runtime.evaluate', { expression: 'globalThis' }, sessionId);
+    try {
+      const result = await this.send<{ result: { value: T }; exceptionDetails?: unknown }>('Runtime.callFunctionOn', {
+        objectId, functionDeclaration: fn.toString(), arguments: [{ value: arg }], awaitPromise: true, returnByValue: true,
+      }, sessionId);
+      if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    } finally {
+      await this.send('Runtime.releaseObject', { objectId }, sessionId);
+    }
+  }
   close() { this.socket.close(); }
 }
 export async function poll<T>(check: () => Promise<T | undefined>, timeout = 15000): Promise<T> {
