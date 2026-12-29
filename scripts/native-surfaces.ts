@@ -31,7 +31,8 @@ try {
       new Promise<void>((resolve, reject) => {
         const api = chrome as unknown as { developerPrivate: { updateExtensionConfiguration(options: object, callback: () => void): void } };
         api.developerPrivate.updateExtensionConfiguration(options, () => {
-          if (chrome.runtime.lastError) reject(new Error(chrome.runtime.lastError.message));
+          const error = chrome.runtime?.lastError;
+          if (error) reject(new Error(error.message));
           else resolve();
         });
       }));
@@ -55,10 +56,12 @@ try {
       const windowId = w?.id;
       const anchor = w?.tabs?.[0]?.id;
       if (windowId === undefined || anchor === undefined) throw new Error('Missing fixture window or tab');
-      const pin = await chrome.tabs.create({ windowId, pinned: true, url, active: false });
-      const right = await chrome.tabs.create({ windowId, url, active: false });
+      const { id: pin } = await chrome.tabs.create({ windowId, pinned: true, url, active: false });
+      if (pin === undefined) throw new Error('Missing pinned fixture tab ID');
+      const { id: right } = await chrome.tabs.create({ windowId, url, active: false });
+      if (right === undefined) throw new Error('Missing right fixture tab ID');
       if (incognito) await chrome.windows.update(windowId, { focused: true });
-      return { windowId, anchor, pin: pin.id!, right: right.id! };
+      return { windowId, anchor, pin, right };
     });
   }
   function tabIds(id: number) {
