@@ -212,7 +212,7 @@ test('identical report titles present safe distinct paths and accessible group l
     await page.goto(new URL('ui/popup.html', b.worker.url()).href);
     await page.getByText('Duplicates in This Window').click();
     await page.locator('.group-heading').first().waitFor({ timeout: 4000 });
-    for (const name of [/docs.example.com\/q1/, /docs.example.com\/q2/]) {
+    for (const name of [/\sdocs\.example\.com\/q1(?:,|$)/, /\sdocs\.example\.com\/q2(?:,|$)/]) {
       assert.equal(await page.getByRole('heading', { name }).count(), 1);
       assert.equal(await page.getByRole('checkbox', { name }).count(), 1);
     }

@@ -35,7 +35,8 @@ function bump(version: string) {
   checkVersions(previous, read);
   assert(value(version) > value(previous), 'Release version must increase');
   const changelog = read('CHANGELOG.md');
-  assert(!changelog.includes('(Unreleased)') && changelog.startsWith('# TabSensei changelog\n'), 'Finish the open release first');
+  const header = '# TabSensei changelog\n';
+  assert(!changelog.includes('(Unreleased)') && changelog.startsWith(header), 'Finish the open release first');
   const edits = new Map<string, string>();
   for (const file of versionFiles) {
     // Preserve hand-formatted JSON and leave dependency versions alone.
@@ -46,7 +47,7 @@ function bump(version: string) {
   }
   checkVersions(version, file => edits.get(file)!);
   for (const [file, next] of edits) writeFileSync(file, next);
-  writeFileSync('CHANGELOG.md', changelog.replace('\n', `\n\n## ${version} (Unreleased)\n\n- TODO\n`));
+  writeFileSync('CHANGELOG.md', header + `\n## ${version} (Unreleased)\n\n- TODO\n` + changelog.slice(header.length));
 }
 
 export function notesFor(version: string, changelog: string, published = false) {

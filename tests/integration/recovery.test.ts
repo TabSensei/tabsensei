@@ -35,17 +35,16 @@ test('partial cleanup retains only confirmed web pages in strip order and no ext
     },
   }, now, 40, recovery);
   const result = await run('tabs-right', { id: 1, windowId: 7 });
-  assert.equal(result.status, 'unresolved');
-  assert.equal(result.failed, 1);
-  assert.equal(result.pending, 1);
-  assert.equal(result.removed, 2);
   assert.equal(state.alarm, now() + RECOVERY_MS);
   const batchId = result.recovery!.batchId;
   assert.match(batchId, /^[a-f0-9-]{36}$/);
-  assert.deepEqual(result.recovery, { batchId, count: 2, windowId: 7, expiresAt: state.alarm });
+  // Only counts and the recovery offer may leave the worker. URLs stay in session storage.
+  assert.deepEqual(result, {
+    status: 'unresolved', selected: 4, failed: 1, pending: 1, removed: 2, skipped: 0, stillOpen: 1,
+    recovery: { batchId, count: 2, windowId: 7, expiresAt: state.alarm },
+  });
   assert.deepEqual(state.data, { batchId, windowId: 7, expiresAt: state.alarm,
     pages: [1, 4].map(index => ({ index, url: web(index).url })) });
-  assert.ok(!JSON.stringify(result).includes('example.org'));
 });
 
 test('excludes private, unknown, non-web and credentialed addresses even after a successful cleanup', async () => {

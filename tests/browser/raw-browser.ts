@@ -27,6 +27,8 @@ export class Protocol {
     });
   }
   async send<T = Record<string, unknown>>(method: string, params: object = {}, sessionId?: string): Promise<T> {
+    // WebSocket.send silently drops messages once the connection starts closing.
+    if (this.socket.readyState !== WebSocket.OPEN) throw new Error('Browser protocol closed');
     const id = ++this.next;
     return new Promise<T>((resolve, reject) => {
       this.pending.set(id, { resolve: value => resolve(value as T), reject });
@@ -37,6 +39,24 @@ export class Protocol {
     const result = await this.send<{ result: { value: T }; exceptionDetails?: unknown }>('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
     return result.result.value;
+  }
+  // The callback runs in the target and must be self-contained. Send fixture data by value.
+  async call<A, T>(sessionId: string, arg: A, fn: (arg: A) => T | Promise<T>): Promise<T> {
+    const target = await this.send<{ result: { objectId?: string }; exceptionDetails?: unknown }>(
+      'Runtime.evaluate', { expression: 'globalThis' }, sessionId);
+    if (target.exceptionDetails) throw new Error(JSON.stringify(target.exceptionDetails));
+    const objectId = target.result?.objectId;
+    if (!objectId) throw new Error('Missing global object ID');
+    try {
+      const result = await this.send<{ result: { value: T }; exceptionDetails?: unknown }>('Runtime.callFunctionOn', {
+        objectId, functionDeclaration: fn.toString(), arguments: [{ value: arg }], awaitPromise: true, returnByValue: true,
+      }, sessionId);
+      if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    } finally {
+      // A detached target has already discarded the handle. Preserve the callback outcome.
+      await this.send('Runtime.releaseObject', { objectId }, sessionId).catch(() => {});
+    }
   }
   close() { this.socket.close(); }
 }
